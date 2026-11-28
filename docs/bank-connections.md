@@ -109,6 +109,8 @@ The current `newclick-loyalty-ui` `0.0.53` container loads from
 `/public/newclick-loyalty-ui/assets/remoteEntry.js` on the official Alfa origin.
 Its public Rspack bundle declares the same three read routes. An already-loaded
 `0.0.35` container can still use the earlier Webpack registry.
+If known module IDs change, the reader can reuse initialized exports from the
+loyalty runtime when they uniquely match the same three read contracts.
 
 **Обновить банки** runs the same balance-and-cashback sequence. A month received from a bank takes
 precedence over its saved manual fallback, without overwriting that fallback.

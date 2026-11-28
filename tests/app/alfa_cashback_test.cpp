@@ -103,14 +103,21 @@ void initialize(BrowserEngine& engine) {
         getCategoriesV2:method('v1/loyalty-view','/v2/categories',()=>detail)}
       globalThis.apiView=view
       globalThis.newclick_loyalty_ui={get:()=>Promise.resolve(()=>{})}
-      globalThis.installLoyaltyRuntime=(current)=>{
+      globalThis.installLoyaltyRuntime=(current,renumbered=false)=>{
         const ids=current ? ['d','Pi','MW','N3'] : [81812,29876,58481,8670]
         const requireModule=id=>{
+          if (renumbered) throw new Error('The bank renumbered its modules')
           if (id===ids[0]) return {e:()=>prefix,K:value=>{prefix=value}}
           if (id===ids[1]) return {q:()=> 'api'}
           if (id===ids[2]) return {h:accounts}
           if (id===ids[3]) return {S:view}
           throw new Error('Unexpected module')
+        }
+        if (renumbered) {
+          prefix='api'
+          requireModule.c={AccountCache:{exports:{renamedAccounts:accounts}},
+            ViewCache:{exports:{renamedView:view}}}
+          globalThis.loyaltyCache=requireModule.c
         }
         const registry=[]
         registry.push=function(entry){entry[2](requireModule);return Array.prototype.push.call(this,entry)}
@@ -206,6 +213,33 @@ TEST_CASE("Alfa cashback never promotes available monthly programs or draft sele
     CHECK(result->selectionRequired.contains(QDate(2026,11,1)));
     CHECK(result->rows("alfa",QDate(2026,11,1)).isEmpty());
     CHECK(engine.evaluate("requests.filter(r=>r.path.endsWith('/v2/categories')).length").toInt()==1);
+}
+
+TEST_CASE("Alfa cashback reuses verified initialized clients after module IDs change") {
+    BrowserEngine engine;
+    initialize(engine);
+    REQUIRE_FALSE(engine.evaluate("installLoyaltyRuntime(true,true)").isError());
+    bool accepted = true;
+    SECTION("The initialized contracts match") {}
+    SECTION("A renamed client declares an unexpected route") {
+        REQUIRE_FALSE(engine.evaluate("apiView.getCategoriesV2.apiDeclaration=()=>({method:'GET',url:'/other'})").isError());
+        accepted = false;
+    }
+    SECTION("Two distinct clients declare the same verified reads") {
+        REQUIRE_FALSE(engine.evaluate("loyaltyCache.Duplicate={exports:{other:{...apiView}}}").isError());
+        accepted = false;
+    }
+    const auto raw=run(engine);
+    INFO(raw.toStdString());
+    if (accepted) {
+        const auto result=parse_cashback_projection("alfa",raw.toUtf8(),QDate(2026,10,29));
+        REQUIRE(result);
+        CHECK(result->rows("alfa",QDate(2026,10,1)).size()==2);
+        CHECK(engine.evaluate("requests.length").toInt()==5);
+    } else {
+        CHECK(raw == "ALFA-MODULE");
+        CHECK(engine.evaluate("requests.length").toInt()==0);
+    }
 }
 
 TEST_CASE("Alfa cashback decodes rich display titles while keeping upper bound rates") {

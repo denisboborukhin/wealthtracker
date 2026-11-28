@@ -19,10 +19,11 @@ account ownership and explicit category activation before publishing a month.
 
 Alfa cashback invokes only the observed account, promoted-program, and v2
 category GET wrappers. Their service paths and GET declarations must match
-before invocation. Existing bank authentication/XSRF headers stay inside its
-WebView. The verified fetch adapter rejects redirects; no logout or reconnect
-is inferred from a failed optional read. A single abort signal and ten-second
-deadline bound the work. Rich category titles are parsed in an inert template,
+before invocation. The fallback checks initialized exports in the loyalty
+runtime and requires a unique match. Existing bank authentication/XSRF headers
+stay inside its WebView. The verified fetch adapter rejects redirects; no logout
+or reconnect is inferred from a failed optional read. A single abort signal and
+ten-second deadline bound the work. Rich category titles are parsed in an inert template,
 with active/resource markup rejected, and only explicit confirmed categories,
 recognized months, and unambiguous rates reach the application model.
 

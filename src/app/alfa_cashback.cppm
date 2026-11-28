@@ -87,6 +87,19 @@ export namespace wealthtracker::app {
     if (!name || name.length>100) invalid()
     return {name:name,percent:rate[1],upperBound:/^до\s/i.test(rate[0]),program:program}
   }
+  const accountsRead = ['getAccounts','v1/loyalty','/accounts']
+  const programsRead = ['getPromotedPrograms','v1/loyalty-view','/promoted/programs']
+  const categoriesRead = ['getCategoriesV2','v1/loyalty-view','/v2/categories']
+  const verified = (client,params,[name,service,path]) => {
+    const method=client?.[name]
+    if (typeof method!=='function' || typeof method.apiDeclaration!=='function' || typeof method.getPath!=='function') return null
+    if (new URL(method.getPath()+'/',document.baseURI).href!==origin+'/api/'+service+'/') return null
+    const declaration=method.apiDeclaration(params)
+    return declaration?.method==='GET' && declaration.url===path && declaration.data===undefined ? method : null
+  }
+  const hasAccounts = client => verified(client,{},accountsRead)
+  const hasView = client => verified(client,{type:'EE'},programsRead) &&
+    verified(client,{basketOfferId:'probe'},categoriesRead)
   const load = async () => {
     if (!globalThis.newclick_loyalty_ui) {
       await new Promise((resolve,reject) => {
@@ -119,18 +132,38 @@ export namespace wealthtracker::app {
     }
     if (typeof requireModule!=='function') invalid()
     const [prefixId,defaultPrefixId,accountsId,viewId]=rspack ? ['d','Pi','MW','N3'] : [81812,29876,58481,8670]
-    const prefix=requireModule(prefixId)
-    if (!prefix.e()) prefix.K(requireModule(defaultPrefixId).q())
-    return {accounts:requireModule(accountsId).h,view:requireModule(viewId).S}
+    try {
+      const prefix=requireModule(prefixId)
+      if (!prefix.e()) prefix.K(requireModule(defaultPrefixId).q())
+      const accounts=requireModule(accountsId).h, view=requireModule(viewId).S
+      if (hasAccounts(accounts) && hasView(view)) return {accounts,view}
+    } catch (ignored) {}
+
+    // A rebuilt container can renumber modules while retaining the same clients.
+    // Only inspect exports the bank has already initialized.
+    const cache=Object.values(requireModule.c ?? {})
+    if (cache.length>4096) invalid()
+    const accounts=new Set(), views=new Set()
+    for (const entry of cache) {
+      const exports=entry?.exports
+      if (!exports || typeof exports!=='object') continue
+      for (const key of [null,...Object.keys(exports).slice(0,64)]) {
+        try {
+          const client=key===null ? exports : exports[key]
+          if (hasAccounts(client)) accounts.add(client)
+          if (hasView(client)) views.add(client)
+        } catch (ignored) {}
+      }
+    }
+    if (accounts.size!==1 || views.size!==1) invalid()
+    return {accounts:accounts.values().next().value,view:views.values().next().value}
   }
   let requests=0
-  const read = async (method,params,service,path) => {
+  const read = async (client,params,contract) => {
     active()
-    if (++requests>32 || typeof method!=='function' || typeof method.apiDeclaration!=='function' || typeof method.getPath!=='function') invalid()
-    const base=new URL(method.getPath()+'/',document.baseURI)
-    if (base.origin!==origin || base.pathname!=='/api/'+service+'/') invalid()
-    const declaration=method.apiDeclaration(params)
-    if (!declaration || declaration.method!=='GET' || declaration.url!==path || declaration.data!==undefined) invalid()
+    if (++requests>32) invalid()
+    const method=verified(client,params,contract)
+    if (!method) invalid()
     const response=await method(params,{signal:state.controller.signal,adapter:'fetch',fetchOptions:{redirect:'error'},timeout:8000,maxContentLength:512*1024})
     active()
     if (!response || !response.data || typeof response.data!=='object' || new TextEncoder().encode(JSON.stringify(response.data)).byteLength>512*1024) invalid()
@@ -148,7 +181,7 @@ export namespace wealthtracker::app {
   }
   Promise.resolve().then(load).then(async api => {
     state.phase='ALFA-ACCOUNTS'
-    const accounts=await read(api.accounts.getAccounts,{},'v1/loyalty','/accounts')
+    const accounts=await read(api.accounts,{},accountsRead)
     if (!Array.isArray(accounts.accounts) || accounts.accounts.length>64) invalid()
     const types=new Set()
     for (const entry of accounts.accounts) {
@@ -158,7 +191,7 @@ export namespace wealthtracker::app {
     }
     if (!types.size || types.size>8) invalid()
     state.phase='ALFA-PROGRAMS'
-    const offers=await mapBounded(Array.from(types),type => read(api.view.getPromotedPrograms,{type:type},'v1/loyalty-view','/promoted/programs'))
+    const offers=await mapBounded(Array.from(types),type => read(api.view,{type:type},programsRead))
     const baskets=new Map(), months=new Map()
     for (const response of offers) {
       if (!Array.isArray(response.programs) || response.programs.length>32) invalid()
@@ -179,7 +212,7 @@ export namespace wealthtracker::app {
     if (!months.size || baskets.size>16) invalid()
     state.phase='ALFA-CATEGORIES'
     await mapBounded(Array.from(baskets.values()),async (basket,index) => {
-      const data=await read(api.view.getCategoriesV2,{basketOfferId:basket.id},'v1/loyalty-view','/v2/categories')
+      const data=await read(api.view,{basketOfferId:basket.id},categoriesRead)
       const free=data.categoriesSection?.categories
       const paid=data.paidCategoriesSection?.categories
       if ((free===undefined && paid===undefined) || (free!==undefined && !Array.isArray(free)) ||
