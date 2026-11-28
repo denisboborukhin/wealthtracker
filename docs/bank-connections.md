@@ -202,12 +202,13 @@ dashboard's already-loaded software module and its `GetMainPage` query handler
 (`POST /apps/main/api/mainPage`, empty JSON object). Authentication headers and
 cookies stay inside the bank page.
 
-The reader recognizes public modules already loaded from the exact Ozon CDN
-path `bozon-fe-main/release/apps/main/_app/immutable/chunks/`. The dashboard
+The reader recognizes public modules loaded or declared as module preloads by
+the dashboard under the exact Ozon CDN path
+`bozon-fe-main/release/apps/main/_app/immutable/chunks/`. The dashboard
 observed on November 21, 2026 loads `shared.DvRJOBbj.js` with export `_r`.
 Earlier verified pairs are `De9NCFy0.js` and `Ai`, `BKxA_2Oi.js` and `Mi`,
-and `B6d1cMwe.js` and `ki`. For a rebuilt `shared.<hash>.js` bundle already
-loaded by the page, the reader checks its exports for the same read-only
+and `B6d1cMwe.js` and `ki`. For a rebuilt `shared.<hash>.js` bundle observed
+on the page, the reader checks its exports for the same read-only
 `GetMainPage` query for `mainPage`. An ambiguous match stops the read.
 
 Coverage is the main RUB account, displayed savings total and MKK installment

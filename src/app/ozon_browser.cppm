@@ -64,6 +64,7 @@ struct OzonFinancialProjection {
     // Reuse the bank dashboard's own software assets.
     const assets = performance.getEntriesByType('resource').map(e => e.name)
     for (const script of document.scripts) if (script.src) assets.push(script.src)
+    for (const link of document.querySelectorAll('link[rel="modulepreload"][href]')) assets.push(link.href)
     const readers = [{url:prefix + 'shared.DvRJOBbj.js',exportName:'_r'},
       {url:prefix + 'De9NCFy0.js',exportName:'Ai'},
       {url:prefix + 'BKxA_2Oi.js',exportName:'Mi'},

@@ -280,6 +280,7 @@ TEST_CASE("Ozon selects dashboard modules using the verified main-page read cont
     bool expectImport = true;
     bool expectCall = true;
     bool duplicate = false;
+    bool preloaded = false;
     SECTION("Current shared module") { asset = "shared.DvRJOBbj.js"; exportName = "_r"; }
     SECTION("Previous shared module") { asset = "De9NCFy0.js"; exportName = "Ai"; }
     SECTION("Earlier verified module") {}
@@ -288,6 +289,11 @@ TEST_CASE("Ozon selects dashboard modules using the verified main-page read cont
         asset = "shared.N3wH4sh_.js";
         exportName = "renamed";
     }
+    SECTION("A bank module preload remains after the resource timing entry has gone") {
+        asset = "shared.N3wH4sh_.js";
+        exportName = "renamed";
+        preloaded = true;
+    }
     SECTION("Unrelated chunks are never imported") {
         asset = "unknown.js";
         expectImport = expectCall = false;
@@ -295,6 +301,12 @@ TEST_CASE("Ozon selects dashboard modules using the verified main-page read cont
     SECTION("A lookalike CDN path is never imported") {
         prefix = QStringLiteral("https://cdn2.ozone.ru.example.com/");
         asset = "shared.N3wH4sh_.js";
+        expectImport = expectCall = false;
+    }
+    SECTION("A foreign module preload is never imported") {
+        prefix = QStringLiteral("https://example.com/");
+        asset = "shared.N3wH4sh_.js";
+        preloaded = true;
         expectImport = expectCall = false;
     }
     SECTION("A shared bundle with a query string is never imported") {
@@ -314,14 +326,16 @@ TEST_CASE("Ozon selects dashboard modules using the verified main-page read cont
     const auto setup = QStringLiteral(R"JS(
       var globalThis=this;
       var location={origin:'https://finance.ozon.ru'};
-      var document={scripts:[]}; var calls=0; var imported='';
+      var document={scripts:[],querySelectorAll:selector=>
+        %5 && selector==='link[rel="modulepreload"][href]' ? [{href:'%1'}] : []};
+      var calls=0; var imported='';
       var AbortController=function(){this.signal={};this.abort=function(){}};
-      var performance={getEntriesByType:function(){return [{name:'%1'}]}};
+      var performance={getEntriesByType:function(){return %5 ? [] : [{name:'%1'}]}};
       var handler=function(){calls++;return Promise.reject({code:'OZON-READ'})};
       handler.url='mainPage';handler.declaration={operationName:'GetMainPage',operationType:'%3'};
       var fixtureModule={};fixtureModule['%2']=handler;
       if (%4) fixtureModule.second=Object.assign(() => {calls++}, handler);
-    )JS").arg(prefix + asset,exportName,operationType).arg(duplicate ? 1 : 0);
+    )JS").arg(prefix + asset,exportName,operationType).arg(duplicate ? 1 : 0).arg(preloaded ? 1 : 0);
     auto script = wealthtracker::app::ozon_sync_start_script();
     script.replace(QStringLiteral("import("), QStringLiteral("__import("));
     QProcess process;
@@ -350,7 +364,7 @@ TEST_CASE("Ozon bounds credit reads after validated dashboard access") {
     const auto setup = QStringLiteral(R"JS(
       const phase = '%1'; let now = 1000; Date.now = () => now;
       const location = {origin:'https://finance.ozon.ru',pathname:'/lk'};
-      const document = {scripts:[]};
+      const document = {scripts:[],querySelectorAll:() => []};
       const mainUrl = 'https://cdn2.ozone.ru/s3/bozon-fe-main/release/apps/main/_app/immutable/chunks/shared.DvRJOBbj.js';
       const performance = {getEntriesByType:() => [{name:mainUrl}]};
       let release; const pending = new Promise(resolve => {release = resolve});
