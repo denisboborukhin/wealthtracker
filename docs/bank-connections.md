@@ -105,11 +105,10 @@ Rich category titles are decoded inertly and must contain exactly one explicit
 percentage; ambiguous rates or unknown fields reject the refresh. No category
 acceptance, purchase, or game methods are invoked.
 
-Source contract: the observed `newclick-marketplace-ui` overview and
-`newclick-loyalty-ui` `0.0.35` API declarations/renderers, served under
-`/newclick-marketplace-ui/assets/` and `/newclick-loyalty-ui/assets/` on the
-official Alfa origin. These software assets were inspected through an
-authenticated WebView; no credentials or bank data were exported for discovery.
+The current `newclick-loyalty-ui` `0.0.53` container loads from
+`/public/newclick-loyalty-ui/assets/remoteEntry.js` on the official Alfa origin.
+Its public Rspack bundle declares the same three read routes. An already-loaded
+`0.0.35` container can still use the earlier Webpack registry.
 
 **Обновить банки** runs the same balance-and-cashback sequence. A month received from a bank takes
 precedence over its saved manual fallback, without overwriting that fallback.

@@ -103,15 +103,20 @@ void initialize(BrowserEngine& engine) {
         getCategoriesV2:method('v1/loyalty-view','/v2/categories',()=>detail)}
       globalThis.apiView=view
       globalThis.newclick_loyalty_ui={get:()=>Promise.resolve(()=>{})}
-      const requireModule=id=>{
-        if (id===81812) return {e:()=>prefix,K:value=>{prefix=value}}
-        if (id===29876) return {q:()=> 'api'}
-        if (id===58481) return {h:accounts}
-        if (id===8670) return {S:view}
-        throw new Error('Unexpected module')
+      globalThis.installLoyaltyRuntime=(current)=>{
+        const ids=current ? ['d','Pi','MW','N3'] : [81812,29876,58481,8670]
+        const requireModule=id=>{
+          if (id===ids[0]) return {e:()=>prefix,K:value=>{prefix=value}}
+          if (id===ids[1]) return {q:()=> 'api'}
+          if (id===ids[2]) return {h:accounts}
+          if (id===ids[3]) return {S:view}
+          throw new Error('Unexpected module')
+        }
+        const registry=[]
+        registry.push=function(entry){entry[2](requireModule);return Array.prototype.push.call(this,entry)}
+        globalThis[current ? 'chunk_newclick_loyalty_ui' : 'webpackChunknewclick_loyalty_ui']=registry
       }
-      globalThis.webpackChunknewclick_loyalty_ui=[]
-      webpackChunknewclick_loyalty_ui.push=function(entry){entry[2](requireModule);return Array.prototype.push.call(this,entry)}
+      installLoyaltyRuntime(false)
     )JS"));
     REQUIRE_FALSE(result.isError());
 }
@@ -147,6 +152,49 @@ TEST_CASE("Alfa cashback discovers real basket IDs and reads only confirmed curr
     CHECK(engine.evaluate("requests.every(r=>r.config.adapter==='fetch'&&r.config.fetchOptions.redirect==='error')").toBool());
     CHECK(engine.evaluate("requests.filter(r=>r.path.endsWith('/v2/categories')).length").toInt()==2);
     CHECK(engine.evaluate("requests.every(r=>r.params.basketOfferId!=='undefined')").toBool());
+}
+
+TEST_CASE("Alfa cashback loads the current loyalty bundle and its Rspack read clients") {
+    BrowserEngine engine;
+    initialize(engine);
+    REQUIRE_FALSE(engine.evaluate(QStringLiteral(R"JS(
+      delete globalThis.webpackChunknewclick_loyalty_ui
+      globalThis.assetUrl=''
+      globalThis.exposes=[]
+      globalThis.installContainer=()=>{
+        installLoyaltyRuntime(true)
+        globalThis.newclick_loyalty_ui={get:async name=>{exposes.push(name);return ()=>{}}}
+      }
+    )JS")).isError());
+    SECTION("The bank has already loaded the current container") {
+        REQUIRE_FALSE(engine.evaluate("installContainer()").isError());
+    }
+    SECTION("The dashboard needs the current same-origin asset") {
+        REQUIRE_FALSE(engine.evaluate(QStringLiteral(R"JS(
+          delete globalThis.newclick_loyalty_ui
+          document.head.appendChild=element=>{
+            assetUrl=element.src
+            queueMicrotask(()=>{
+              if (assetUrl!=='https://web.alfabank.ru/public/newclick-loyalty-ui/assets/remoteEntry.js') {
+                element.onerror()
+                return
+              }
+              installContainer()
+              element.onload()
+            })
+            return element
+          }
+        )JS")).isError());
+    }
+    const auto raw=run(engine);
+    INFO(raw.toStdString());
+    const auto result=parse_cashback_projection("alfa",raw.toUtf8(),QDate(2026,10,29));
+    REQUIRE(result);
+    CHECK(result->rows("alfa",QDate(2026,10,1)).size()==2);
+    CHECK(result->rows("alfa",QDate(2026,11,1)).size()==2);
+    CHECK(engine.evaluate("requests.length").toInt()==5);
+    CHECK(engine.evaluate("exposes.join(' ')=== './desktop ./remotes/side-panels/loyalty/desktop'").toBool());
+    CHECK(engine.evaluate("chunk_newclick_loyalty_ui.length").toInt()==0);
 }
 
 TEST_CASE("Alfa cashback never promotes available monthly programs or draft selections") {
