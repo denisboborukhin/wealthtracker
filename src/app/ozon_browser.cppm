@@ -61,7 +61,7 @@ struct OzonFinancialProjection {
     const active = () => globalThis[key] === state && !state.cancelled
     const fail = code => { throw {code:code} }
     const prefix = 'https://cdn2.ozone.ru/s3/bozon-fe-main/release/apps/main/_app/immutable/chunks/'
-    // Import only the exact software asset already loaded by the bank dashboard.
+    // Reuse the bank dashboard's own software assets.
     const assets = performance.getEntriesByType('resource').map(e => e.name)
     for (const script of document.scripts) if (script.src) assets.push(script.src)
     const readers = [{url:prefix + 'shared.DvRJOBbj.js',exportName:'_r'},
@@ -69,22 +69,36 @@ struct OzonFinancialProjection {
       {url:prefix + 'BKxA_2Oi.js',exportName:'Mi'},
       {url:prefix + 'B6d1cMwe.js',exportName:'ki'}]
     const selected = readers.find(reader => assets.includes(reader.url))
-    if (!selected) {
-      state.status = 'waiting'
-      state.reasonCode = 'OZON-MODULE'
-      state.retryAt = Date.now() + 500
-      return state.status
-    }
     state.reasonCode = 'OZON-MODULE'
-    import(selected.url).then(module => {
-      if (!active()) return
-      const handler = module[selected.exportName]
-      if (typeof handler !== 'function' || handler.url !== 'mainPage' ||
-          handler.declaration?.operationName !== 'GetMainPage' ||
-          handler.declaration?.operationType !== 'query') fail('OZON-MODULE')
+    const isMainPageQuery = handler => typeof handler === 'function' && handler.url === 'mainPage' &&
+      handler.declaration?.operationName === 'GetMainPage' && handler.declaration?.operationType === 'query'
+    Promise.resolve().then(async () => {
+      let handler
+      if (selected) {
+        const module = await import(selected.url)
+        if (!active()) return
+        handler = module[selected.exportName]
+        if (!isMainPageQuery(handler)) fail('OZON-MODULE')
+      } else {
+        const candidates = [...new Set(assets.filter(url => url.startsWith(prefix) &&
+          /^shared\.[A-Za-z0-9_-]{8}\.js$/.test(url.slice(prefix.length))))]
+        if (candidates.length > 4) fail('OZON-MODULE')
+        const queries = new Set()
+        for (const url of candidates) {
+          const module = await import(url)
+          if (!active()) return
+          for (const exported of Object.values(module)) if (isMainPageQuery(exported)) queries.add(exported)
+        }
+        if (queries.size > 1) fail('OZON-MODULE')
+        handler = queries.values().next().value
+        if (!handler) {
+          state.status = 'waiting'
+          state.retryAt = Date.now() + 500
+          return
+        }
+      }
       state.reasonCode = 'OZON-READ'
-      return handler.call({}, {signal:state.controller.signal})
-    }).then(async response => {
+      const response = await handler.call({}, {signal:state.controller.signal})
       if (!active()) return
       if (!response || typeof response.isOk !== 'function' || !response.isOk()) fail('OZON-ACCESS')
       const value = response.value

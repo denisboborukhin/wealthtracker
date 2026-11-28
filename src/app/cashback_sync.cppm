@@ -273,6 +273,8 @@ struct CashbackSnapshot {
   if (url.origin !== '%1' || url.username || url.password) return ''
   const state = globalThis.__wealthtrackerCashback
   if (!state || !state.active || state.id !== '%2') return ''
+  if (url.origin === 'https://web.alfabank.ru' && state.status === 'failed' &&
+      ['ALFA-MODULE','ALFA-ACCOUNTS','ALFA-PROGRAMS','ALFA-CATEGORIES'].includes(state.phase)) return state.phase
   if (state.status === 'failed' && state.reasonCode === 'OZON-STARS') return 'ozon-stars'
   if ('%1' === 'https://finance.ozon.ru' && state.status === 'failed') {
     const reasons = ['OZON-MODULE','OZON-READ','OZON-SCHEMA','OZON-LIMIT','OZON-PROGRAM','OZON-CONTEXT']
@@ -368,6 +370,13 @@ private:
             guard->pending_ = false;
             const auto result = value.toString();
             if (result == QStringLiteral("loading")) return;
+            if (guard->bank_ == QStringLiteral("alfa") &&
+                (result == QStringLiteral("ALFA-MODULE") || result == QStringLiteral("ALFA-ACCOUNTS") ||
+                 result == QStringLiteral("ALFA-PROGRAMS") || result == QStringLiteral("ALFA-CATEGORIES"))) {
+                guard->fail(QStringLiteral("Кэшбэк Альфа-Банка не обновлён (%1). Предыдущие категории сохранены.")
+                    .arg(result));
+                return;
+            }
             if (guard->bank_ == QStringLiteral("ozon") && result == QStringLiteral("ozon-stars")) {
                 guard->fail(QStringLiteral("В Ozon Банке выбран режим «Звёзды». Предыдущие категории кэшбэка сохранены."));
                 return;

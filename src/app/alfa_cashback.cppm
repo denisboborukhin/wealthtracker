@@ -19,7 +19,8 @@ export namespace wealthtracker::app {
   if (page.origin !== origin || page.username || page.password) return 'wrong-origin'
   const previous = globalThis.__wealthtrackerCashback
   if (previous) { previous.active=false; previous.controller?.abort() }
-  const state = globalThis.__wealthtrackerCashback = {id:'%1',active:true,status:'loading',controller:new AbortController()}
+  const state = globalThis.__wealthtrackerCashback = {id:'%1',active:true,status:'loading',
+    phase:'ALFA-MODULE',controller:new AbortController()}
   const current = '%2', next = '%3'
   const monthNames = [
     ['январь','января','январе'],['февраль','февраля','феврале'],['март','марта','марте'],
@@ -90,7 +91,7 @@ export namespace wealthtracker::app {
     if (!globalThis.newclick_loyalty_ui) {
       await new Promise((resolve,reject) => {
         const element=document.createElement('script')
-        element.src=origin+'/newclick-loyalty-ui/assets/remoteEntry.js'
+        element.src=origin+'/public/newclick-loyalty-ui/assets/remoteEntry.js'
         element.onload=resolve; element.onerror=reject
         document.head.appendChild(element)
       })
@@ -106,17 +107,21 @@ export namespace wealthtracker::app {
     if (typeof sidepanel!=='function') invalid()
     await sidepanel()
     active()
-    const chunks=globalThis.webpackChunknewclick_loyalty_ui
+    // Alfa 0.0.53 uses a Rspack registry and new IDs for the same read clients.
+    const rspack=Array.isArray(globalThis.chunk_newclick_loyalty_ui)
+    const chunks=rspack ? globalThis.chunk_newclick_loyalty_ui : globalThis.webpackChunknewclick_loyalty_ui
     if (!Array.isArray(chunks)) invalid()
     let requireModule
     const entry=[['wealthtracker-'+state.id],{},require => {requireModule=require}]
-    chunks.push(entry)
-    const index=chunks.indexOf(entry)
-    if (index>=0) chunks.splice(index,1)
+    try { chunks.push(entry) } finally {
+      const index=chunks.indexOf(entry)
+      if (index>=0) chunks.splice(index,1)
+    }
     if (typeof requireModule!=='function') invalid()
-    const prefix=requireModule(81812)
-    if (!prefix.e()) prefix.K(requireModule(29876).q())
-    return {accounts:requireModule(58481).h,view:requireModule(8670).S}
+    const [prefixId,defaultPrefixId,accountsId,viewId]=rspack ? ['d','Pi','MW','N3'] : [81812,29876,58481,8670]
+    const prefix=requireModule(prefixId)
+    if (!prefix.e()) prefix.K(requireModule(defaultPrefixId).q())
+    return {accounts:requireModule(accountsId).h,view:requireModule(viewId).S}
   }
   let requests=0
   const read = async (method,params,service,path) => {
@@ -142,6 +147,7 @@ export namespace wealthtracker::app {
     return result
   }
   Promise.resolve().then(load).then(async api => {
+    state.phase='ALFA-ACCOUNTS'
     const accounts=await read(api.accounts.getAccounts,{},'v1/loyalty','/accounts')
     if (!Array.isArray(accounts.accounts) || accounts.accounts.length>64) invalid()
     const types=new Set()
@@ -151,6 +157,7 @@ export namespace wealthtracker::app {
       types.add(type)
     }
     if (!types.size || types.size>8) invalid()
+    state.phase='ALFA-PROGRAMS'
     const offers=await mapBounded(Array.from(types),type => read(api.view.getPromotedPrograms,{type:type},'v1/loyalty-view','/promoted/programs'))
     const baskets=new Map(), months=new Map()
     for (const response of offers) {
@@ -170,6 +177,7 @@ export namespace wealthtracker::app {
       }
     }
     if (!months.size || baskets.size>16) invalid()
+    state.phase='ALFA-CATEGORIES'
     await mapBounded(Array.from(baskets.values()),async (basket,index) => {
       const data=await read(api.view.getCategoriesV2,{basketOfferId:basket.id},'v1/loyalty-view','/v2/categories')
       const free=data.categoriesSection?.categories
