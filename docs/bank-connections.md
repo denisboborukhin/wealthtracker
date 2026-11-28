@@ -207,8 +207,9 @@ The reader recognizes public modules already loaded from the exact Ozon CDN
 path `bozon-fe-main/release/apps/main/_app/immutable/chunks/`. The dashboard
 observed on November 21, 2026 loads `shared.DvRJOBbj.js` with export `_r`.
 Earlier verified pairs are `De9NCFy0.js` and `Ai`, `BKxA_2Oi.js` and `Mi`,
-and `B6d1cMwe.js` and `ki`. Each export must declare the read-only
-`GetMainPage` query for `mainPage`.
+and `B6d1cMwe.js` and `ki`. For a rebuilt `shared.<hash>.js` bundle already
+loaded by the page, the reader checks its exports for the same read-only
+`GetMainPage` query for `mainPage`. An ambiguous match stops the read.
 
 Coverage is the main RUB account, displayed savings total and MKK installment
 debt. Each refresh reads `InstallmentInfoV4` through the bank's credit
@@ -246,10 +247,8 @@ error; authenticated Android retrieval remains unverified.
 Balances refresh independently with a ten-second background deadline, restore
 from encrypted history on startup, and survive failed refreshes. Explicit
 disconnect removes the bank from the current capital total while retaining
-history. The current software contract is the observed `bozon-fe-main`
-`B6d1cMwe.js` module, export `ki`, with `GetMainPage` / `query` / `mainPage`
-declarations checked before use; changed or ambiguous financial schemas stop
-publication. Public source inspection and synthetic WebView tests do not prove
+history. Changed or ambiguous financial schemas stop publication. Public source
+inspection and synthetic WebView tests do not prove
 live authentication on every device. A user-run macOS check on November 1, 2026
 confirmed balances, MKK installment debt and selected cashback categories after
 the service-context initialization fix. Android authentication remains unverified.

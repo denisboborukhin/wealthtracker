@@ -129,8 +129,8 @@ TEST_CASE("Ozon script reuses only the observed dashboard software and bank read
     CHECK(script.contains(QStringLiteral("/bozon-fe-main/release/apps/main/_app/immutable/chunks/")));
     CHECK(script.contains(QStringLiteral("B6d1cMwe.js")));
     CHECK(script.contains(QStringLiteral("assets.includes(reader.url)")));
-    CHECK(script.contains(QStringLiteral("handler.url !== 'mainPage'")));
-    CHECK(script.contains(QStringLiteral("operationType !== 'query'")));
+    CHECK(script.contains(QStringLiteral("handler.url === 'mainPage'")));
+    CHECK(script.contains(QStringLiteral("operationType === 'query'")));
     CHECK(script.contains(QStringLiteral("handler.call({}, {signal:state.controller.signal})")));
     CHECK(script.contains(QStringLiteral("globalThis[key] === state && !state.cancelled")));
     CHECK_FALSE(script.contains(QStringLiteral("document.cookie")));
@@ -269,28 +269,59 @@ TEST_CASE("Ozon expires pre-login reads and permits a fresh authenticated attemp
     CHECK_FALSE(run().toBool());
 }
 
-TEST_CASE("Ozon selects only verified main-page modules and their declared read export") {
+TEST_CASE("Ozon selects dashboard modules using the verified main-page read contract") {
     const auto node = QStandardPaths::findExecutable(QStringLiteral("node"));
     if (node.isEmpty()) SKIP("Node.js is required for the async dashboard reader fixture");
+    const QString officialPrefix = QStringLiteral("https://cdn2.ozone.ru/s3/bozon-fe-main/release/apps/main/_app/immutable/chunks/");
+    QString prefix = officialPrefix;
     QString asset = QStringLiteral("BKxA_2Oi.js");
     QString exportName = QStringLiteral("Mi");
-    bool known = true;
+    QString operationType = QStringLiteral("query");
+    bool expectImport = true;
+    bool expectCall = true;
+    bool duplicate = false;
     SECTION("Current shared module") { asset = "shared.DvRJOBbj.js"; exportName = "_r"; }
     SECTION("Previous shared module") { asset = "De9NCFy0.js"; exportName = "Ai"; }
     SECTION("Earlier verified module") {}
     SECTION("Previous verified module") { asset = "B6d1cMwe.js"; exportName = "ki"; }
-    SECTION("Unknown module is never imported") { asset = "unknown.js"; known = false; }
+    SECTION("Rebuilt shared module exports the same query under a new name") {
+        asset = "shared.N3wH4sh_.js";
+        exportName = "renamed";
+    }
+    SECTION("Unrelated chunks are never imported") {
+        asset = "unknown.js";
+        expectImport = expectCall = false;
+    }
+    SECTION("A lookalike CDN path is never imported") {
+        prefix = QStringLiteral("https://cdn2.ozone.ru.example.com/");
+        asset = "shared.N3wH4sh_.js";
+        expectImport = expectCall = false;
+    }
+    SECTION("A shared bundle with a query string is never imported") {
+        asset = "shared.N3wH4sh_.js?version=2";
+        expectImport = expectCall = false;
+    }
+    SECTION("A shared bundle declaring a mutation is never called") {
+        asset = "shared.N3wH4sh_.js";
+        operationType = "mutation";
+        expectCall = false;
+    }
+    SECTION("Ambiguous read handlers are never called") {
+        asset = "shared.N3wH4sh_.js";
+        duplicate = true;
+        expectCall = false;
+    }
     const auto setup = QStringLiteral(R"JS(
       var globalThis=this;
       var location={origin:'https://finance.ozon.ru'};
       var document={scripts:[]}; var calls=0; var imported='';
       var AbortController=function(){this.signal={};this.abort=function(){}};
-      var performance={getEntriesByType:function(){return [{name:
-        'https://cdn2.ozone.ru/s3/bozon-fe-main/release/apps/main/_app/immutable/chunks/%1'}]}};
+      var performance={getEntriesByType:function(){return [{name:'%1'}]}};
       var handler=function(){calls++;return Promise.reject({code:'OZON-READ'})};
-      handler.url='mainPage';handler.declaration={operationName:'GetMainPage',operationType:'query'};
+      handler.url='mainPage';handler.declaration={operationName:'GetMainPage',operationType:'%3'};
       var fixtureModule={};fixtureModule['%2']=handler;
-    )JS").arg(asset,exportName);
+      if (%4) fixtureModule.second=Object.assign(() => {calls++}, handler);
+    )JS").arg(prefix + asset,exportName,operationType).arg(duplicate ? 1 : 0);
     auto script = wealthtracker::app::ozon_sync_start_script();
     script.replace(QStringLiteral("import("), QStringLiteral("__import("));
     QProcess process;
@@ -301,9 +332,8 @@ TEST_CASE("Ozon selects only verified main-page modules and their declared read 
     INFO(process.readAllStandardError().toStdString());
     REQUIRE(process.exitCode() == 0);
     const auto result = QJsonDocument::fromJson(process.readAllStandardOutput()).object();
-    CHECK(result["calls"].toInt() == (known ? 1 : 0));
-    if (known) CHECK(result["imported"].toString().endsWith(asset));
-    else CHECK(result["imported"].toString().isEmpty());
+    CHECK(result["calls"].toInt() == (expectCall ? 1 : 0));
+    CHECK(result["imported"].toString() == (expectImport ? prefix + asset : QString{}));
 }
 
 TEST_CASE("Ozon bounds credit reads after validated dashboard access") {
