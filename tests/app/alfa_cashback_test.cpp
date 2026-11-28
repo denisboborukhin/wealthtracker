@@ -187,6 +187,29 @@ TEST_CASE("Alfa cashback rejects ambiguous rates dates identifiers and changed r
     CHECK(engine.evaluate("requests.every(r=>r.path!=='/accept')").toBool());
 }
 
+TEST_CASE("Alfa cashback reports the failed stage without bank data") {
+    BrowserEngine engine;
+    initialize(engine);
+    QString expected;
+    SECTION("module") {
+        engine.evaluate("newclick_loyalty_ui.get=()=>Promise.reject(Error('private bank detail'))");
+        expected = "ALFA-MODULE";
+    }
+    SECTION("accounts") {
+        engine.evaluate("serverDate='Wed, 29 Oct 2025 12:00:00 GMT'");
+        expected = "ALFA-ACCOUNTS";
+    }
+    SECTION("programs") {
+        engine.evaluate("programs[0].date='unknown private bank detail'");
+        expected = "ALFA-PROGRAMS";
+    }
+    SECTION("categories") {
+        engine.evaluate("detail.categoriesSection.categories[0].title='ambiguous private bank detail'");
+        expected = "ALFA-CATEGORIES";
+    }
+    CHECK(run(engine) == expected);
+}
+
 TEST_CASE("Alfa balance refresh automatically publishes confirmed cashback categories") {
     struct SettingsScope {
         QTemporaryDir directory;

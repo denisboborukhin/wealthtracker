@@ -19,7 +19,8 @@ export namespace wealthtracker::app {
   if (page.origin !== origin || page.username || page.password) return 'wrong-origin'
   const previous = globalThis.__wealthtrackerCashback
   if (previous) { previous.active=false; previous.controller?.abort() }
-  const state = globalThis.__wealthtrackerCashback = {id:'%1',active:true,status:'loading',controller:new AbortController()}
+  const state = globalThis.__wealthtrackerCashback = {id:'%1',active:true,status:'loading',
+    phase:'ALFA-MODULE',controller:new AbortController()}
   const current = '%2', next = '%3'
   const monthNames = [
     ['январь','января','январе'],['февраль','февраля','феврале'],['март','марта','марте'],
@@ -142,6 +143,7 @@ export namespace wealthtracker::app {
     return result
   }
   Promise.resolve().then(load).then(async api => {
+    state.phase='ALFA-ACCOUNTS'
     const accounts=await read(api.accounts.getAccounts,{},'v1/loyalty','/accounts')
     if (!Array.isArray(accounts.accounts) || accounts.accounts.length>64) invalid()
     const types=new Set()
@@ -151,6 +153,7 @@ export namespace wealthtracker::app {
       types.add(type)
     }
     if (!types.size || types.size>8) invalid()
+    state.phase='ALFA-PROGRAMS'
     const offers=await mapBounded(Array.from(types),type => read(api.view.getPromotedPrograms,{type:type},'v1/loyalty-view','/promoted/programs'))
     const baskets=new Map(), months=new Map()
     for (const response of offers) {
@@ -170,6 +173,7 @@ export namespace wealthtracker::app {
       }
     }
     if (!months.size || baskets.size>16) invalid()
+    state.phase='ALFA-CATEGORIES'
     await mapBounded(Array.from(baskets.values()),async (basket,index) => {
       const data=await read(api.view.getCategoriesV2,{basketOfferId:basket.id},'v1/loyalty-view','/v2/categories')
       const free=data.categoriesSection?.categories
