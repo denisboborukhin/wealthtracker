@@ -47,7 +47,7 @@ TestCase {
         verify(!nativeWindow.visible)
         compare(nativeWindow.window, null)
         const status = findChild(content, "retailLoginStatus")
-        verify(status.text.indexOf("Нажмите «Войти»") >= 0)
+        verify(status.text.indexOf("Нажмите «Открыть банк»") >= 0)
         content.status = "Synthetic updated status"
         compare(status.text, "Synthetic updated status")
         const bankWindow = createTemporaryObject(bankWindowComponent, null)

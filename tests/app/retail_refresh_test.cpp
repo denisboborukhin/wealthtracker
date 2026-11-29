@@ -369,6 +369,34 @@ TEST_CASE("Manual retail refreshes overlap even when T-Bank starts last") {
     CHECK_FALSE(controller.tbankSyncRunning());
 }
 
+TEST_CASE("Opening T-Bank during refresh interrupts only its balance request") {
+    SettingsScope settings(QStringLiteral("WealthTrackerSessionTests"), QStringLiteral("RetailRefresh"));
+    QSettings{}.setValue(QStringLiteral("alfa/connected"), true);
+    const auto lastSync = QStringLiteral("2026-10-01T12:00:00Z");
+    QSettings{}.setValue(QStringLiteral("tbank/lastSyncAt"), lastSync);
+    auto network = std::make_unique<PendingNetwork>();
+    auto* const observed = network.get();
+    wealthtracker::app::AppController controller(std::make_unique<StartupCredentials>(),
+        std::move(network), nullptr);
+    REQUIRE(controller.synchronizeAlfa());
+    REQUIRE(controller.synchronizeTBank());
+    REQUIRE(controller.tbankSyncRunning());
+    REQUIRE(observed->requests == 1);
+    controller.beginRetailLogin(QStringLiteral("tbank-retail"));
+    REQUIRE(controller.tbankLoginActive());
+    CHECK(controller.tbankWebView() != nullptr);
+    CHECK_FALSE(controller.tbankSyncRunning());
+    CHECK(controller.alfaSyncRunning());
+    CHECK(controller.tbankConnected());
+    CHECK(observed->aborts == 1);
+    CHECK(QSettings{}.value(QStringLiteral("tbank/lastSyncAt")).toString() == lastSync);
+    controller.cancelRetailLogin(QStringLiteral("tbank-retail"));
+    CHECK_FALSE(controller.tbankLoginActive());
+    REQUIRE(controller.synchronizeTBank());
+    CHECK(observed->requests == 2);
+    controller.lock();
+}
+
 TEST_CASE("Demo mode suspends queued retail restoration and cancels active refresh") {
     SettingsScope settings("DemoIsolationTests", "QueuedAndActive");
     auto network = std::make_unique<PendingNetwork>();

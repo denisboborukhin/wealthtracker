@@ -231,6 +231,8 @@ When the user corrects your approach, append a one-line rule here before ending 
 
 - Show only the selected bank's status inside its connection dialog; background
   refreshes must never replace it with another bank's global sync message.
+- Use «Открыть банк» across built-in retail dialogs, including after failed
+  sign-in and during a balance refresh.
 
 ---
 

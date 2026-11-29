@@ -34,6 +34,12 @@ TestCase {
         function retailConnectionState(id) { return states[id] ? Object.assign({}, states[id]) : ({}) }
         function describeBankConnection(id) { calls.push(["describe", id]) }
         function prepareRetailConnection(id) { calls.push(["prepare", id]) }
+        function beginRetailLogin(id) {
+            calls.push(["begin", id])
+            states[id].syncRunning = false
+            states[id].loginActive = true
+            retailConnectionChanged(id)
+        }
         function cancelRetailLogin(id) {
             calls.push(["cancel", id])
             states[id].loginActive = false
@@ -95,20 +101,63 @@ TestCase {
         mouseClick(findChild(dialog, "closeConnectionDialog"))
         tryCompare(dialog, "opened", false)
     }
-    function test_certificateActionAndCancel() {
-        const page = createPage(1100)
+    function test_certificateActionAndCancel_data() {
+        return [{tag: "phone", w: 320}, {tag: "desktop", w: 1100}]
+    }
+    function test_certificateActionAndCancel(data) {
+        const page = createPage(data.w)
         mock.states["alfa-retail"].loginActive = true
         mock.states["alfa-retail"].certificateHelpRequired = true
         const dialog = open(page, "alfa-retail")
         const help = findChild(dialog, "certificateInstructions")
         verify(help !== null && help.visible && help.enabled)
         verify(waitForRendering(help))
+        const left = help.mapToItem(dialog.contentItem, 0, 0).x
+        verify(left >= 0 && left + help.width <= dialog.width)
         mouseClick(help)
         compare(mock.calls[mock.calls.length - 1], ["certificates", "alfa-retail"])
         mouseClick(findChild(dialog, "closeConnectionDialog"))
         tryCompare(dialog, "opened", false)
         compare(mock.calls[mock.calls.length - 1], ["cancel", "alfa-retail"])
         verify(!mock.states["alfa-retail"].loginActive)
+    }
+    function test_openBank_data() {
+        const rows = []
+        for (const id of ["tbank-retail", "alfa-retail", "vtb-retail", "ozon-retail"])
+            for (const w of [320, 1100]) rows.push({tag: id + "-" + w, id, w})
+        return rows
+    }
+    function test_openBank(data) {
+        const page = createPage(data.w)
+        const state = mock.states[data.id]
+        state.loginStatus = "Не удалось подтвердить доступ к счетам."
+        const dialog = open(page, data.id)
+        const action = findChild(dialog, "openRetailBank")
+        verify(action !== null && action.visible && action.enabled)
+        compare(action.text, "Открыть банк")
+        verify(waitForRendering(dialog.contentItem))
+        const rows = new Set()
+        for (const name of ["closeConnectionDialog", "openRetailBank", "refreshRetailBank", "disconnectRetailBank"]) {
+            const button = findChild(dialog, name)
+            verify(button !== null && button.visible)
+            const position = button.mapToItem(dialog.contentItem, 0, 0)
+            verify(position.x >= 0 && position.x + button.width <= dialog.width)
+            rows.add(position.y)
+        }
+        compare(rows.size, data.w === 320 ? 2 : 1)
+        state.connected = false
+        mock.retailConnectionChanged(data.id)
+        verify(action.visible && action.enabled)
+        compare(action.text, "Открыть банк")
+        state.syncRunning = true
+        mock.retailConnectionChanged(data.id)
+        verify(action.visible && action.enabled)
+        verify(waitForRendering(action))
+        mouseClick(action)
+        compare(mock.calls[mock.calls.length - 1], ["begin", data.id])
+        verify(!action.visible)
+        mock.cancelRetailLogin(data.id)
+        verify(action.visible && action.enabled)
     }
     function test_institutionNameIsLiteral() {
         const page = createPage(1100)

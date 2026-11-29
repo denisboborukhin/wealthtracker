@@ -131,9 +131,11 @@ The privacy screen and demo mode also cancel pending cashback reads.
 
 ## Retail T-Bank
 
-Choose **Т-Банк → Войти** and complete the official page. The app validates the
+Choose **Т-Банк → Открыть банк** and complete the official page. The app validates the
 observed API session with the bank before storing it in the OS credential store.
 Refresh reads `/api/common/v1/accounts_light_ib` at `https://www.tbank.ru`.
+Opening the bank during a refresh interrupts that balance request and opens the
+official sign-in page.
 
 Authentication rejection stops refreshes and requires verification, but retains
 the saved session without rewriting the Keychain. A successful new login replaces
@@ -143,7 +145,7 @@ that no HTTP response was received.
 
 ## Retail Alfa-Bank
 
-Choose **Альфа-Банк → Войти** and complete the official phone/SMS page. The
+Choose **Альфа-Банк → Открыть банк** and complete the official phone/SMS page. The
 session stays inside the system WebView. The app projects known dashboard
 account and balance fields from the frontend's current financial store, falling
 back to known bootstrap data when that store is unavailable; refresh reloads
@@ -168,7 +170,7 @@ the bank's generic temporary-login/VPN message after phone submission. The
 Android regression checks this chain against the app's actual trust manager;
 successful phone login still requires a separate live-device check.
 
-Choose **ВТБ → Войти** and complete the official page. The session stays inside
+Choose **ВТБ → Открыть банк** and complete the official page. The session stays inside
 the system WebView. The authenticated page client reads only these routes:
 
 - `/msa/api-gw/private/portfolio/portfolio-main-page/portfolios/active`
@@ -180,7 +182,7 @@ supplement retain a valid portfolio response. A startup HTTP 401 gives the page
 client time to restore access within the total ten-second refresh deadline. If access remains unconfirmed, the
 refresh stops without publishing data or deleting the saved connection or WebView.
 After a successful snapshot, a subsequent HTTP 401 stops the refresh immediately
-with the same preservation behavior. **Открыть ВТБ** displays that same page without
+with the same preservation behavior. **Открыть банк** displays that same page without
 reloading it, including while that bank's refresh is running; complete a
 bank-requested verification there if necessary.
 HTTP 403 stops the refresh as access denial and preserves the saved connection.
@@ -197,7 +199,7 @@ does not export or replay browser authentication secrets to bypass that requirem
 
 ## Ozon Bank
 
-Choose **Ozon Банк → Войти** and complete the official `finance.ozon.ru`
+Choose **Ozon Банк → Открыть банк** and complete the official `finance.ozon.ru`
 page, allowing its observed redirect to `sso.ozon.ru` for Ozon ID. No financial
 reader runs on the identity origin. Only validated financial data confirms login. The reader reuses the
 dashboard's already-loaded software module and its `GetMainPage` query handler

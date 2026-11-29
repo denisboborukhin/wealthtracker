@@ -18,7 +18,7 @@ ColumnLayout {
         textFormat: Text.PlainText
         text: content.status.length > 0
               ? content.status
-              : qsTr("Нажмите «Войти», чтобы открыть официальную страницу банка внутри приложения.")
+              : qsTr("Нажмите «Открыть банк», чтобы перейти на официальную страницу входа.")
         color: Theme.text
         font.pixelSize: 12
         wrapMode: Text.WordWrap

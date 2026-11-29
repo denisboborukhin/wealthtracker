@@ -2752,7 +2752,7 @@ bool AppController::prepareTBankConnection() {
         emit tbankConnectionChanged();
         return false;
     };
-    if (zen_plugin_running_ || tbankSyncRunning() || alfaLoginActive() ||
+    if (zen_plugin_running_ || alfaLoginActive() ||
         vtbLoginActive() || ozonLoginActive()) {
         return reportFailure(QStringLiteral(
             "Сначала завершите текущую синхронизацию"));
@@ -2788,7 +2788,14 @@ void AppController::beginTBankLogin() {
         return;
     }
 
-    private_->activity[QStringLiteral("tbank-retail")].loginActive = true;
+    auto& activity = private_->activity[QStringLiteral("tbank-retail")];
+    if (private_->tbank_sync_coordinator) {
+        private_->tbank_sync_coordinator->cancel();
+        private_->tbank_sync_coordinator.clear();
+        activity.refreshActive = false;
+        scheduleTBankAutoUpdateAfter(QDateTime::currentDateTimeUtc());
+    }
+    activity.loginActive = true;
     private_->tbank_login->start(tbankLoginUrl());
     refreshBankConnections();
     emit tbankConnectionChanged();

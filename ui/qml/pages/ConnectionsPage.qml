@@ -76,10 +76,6 @@ Item {
             connectorId === "tbank-retail"
         readonly property bool builtinAlfa:
             connectorId === "alfa-retail"
-        readonly property bool builtinVtb:
-            connectorId === "vtb-retail"
-        readonly property bool builtinOzon:
-            connectorId === "ozon-retail"
         readonly property bool builtinRetail: selectedRetail.supported
         readonly property bool localPlugin: connectorId === "zenplugins-local"
         readonly property bool effectiveConnected: selectedRetail.connected
@@ -255,10 +251,16 @@ Item {
                     }
                 }
 
-                RowLayout {
+                GridLayout {
+                    id: connectionActions
                     Layout.fillWidth: true
                     Layout.topMargin: 6
-                    Item { Layout.fillWidth: true }
+                    readonly property bool compact: connectionDialog.builtinRetail && connectionScroll.availableWidth < 488
+                    columns: compact ? 2 : -1
+                    Item {
+                        visible: !connectionActions.compact
+                        Layout.fillWidth: true
+                    }
                     ActionButton {
                         objectName: "closeConnectionDialog"
                         text: qsTr("Закрыть")
@@ -310,16 +312,10 @@ Item {
                         }
                     }
                     ActionButton {
+                        objectName: "openRetailBank"
                         visible: connectionDialog.builtinRetail
-                                 && (!connectionDialog.effectiveConnected
-                                     || connectionDialog.builtinVtb || connectionDialog.builtinAlfa
-                                     || connectionDialog.builtinOzon)
                                  && !connectionDialog.retailLoginActive
-                                 && (!connectionDialog.retailSyncRunning
-                                     || connectionDialog.builtinVtb || connectionDialog.builtinAlfa
-                                     || connectionDialog.builtinOzon)
-                        text: !connectionDialog.effectiveConnected ? qsTr("Войти")
-                              : connectionDialog.builtinVtb ? qsTr("Открыть ВТБ") : qsTr("Открыть банк")
+                        text: qsTr("Открыть банк")
                         primary: true
                         onClicked: selectedRetail.beginLogin()
                     }
@@ -333,6 +329,7 @@ Item {
                         visible: connectionDialog.builtinAlfa
                                  && connectionDialog.retailLoginActive
                                  && selectedRetail.certificateHelpRequired
+                        Layout.columnSpan: connectionActions.compact ? 2 : 1
                         objectName: "certificateInstructions"
                         text: qsTr("Как установить сертификаты")
                         onClicked: selectedRetail.openCertificateInstructions()
@@ -389,6 +386,7 @@ Item {
                         }
                     }
                     ActionButton {
+                        objectName: "refreshRetailBank"
                         visible: connectionDialog.builtinRetail
                                  && (connectionDialog.effectiveConnected || selectedRetail.pendingSessionValidation)
                                  && !connectionDialog.retailSyncRunning
@@ -398,6 +396,7 @@ Item {
                         onClicked: selectedRetail.synchronize()
                     }
                     ActionButton {
+                        objectName: "disconnectRetailBank"
                         visible: connectionDialog.builtinRetail
                                  && (connectionDialog.effectiveConnected || selectedRetail.savedSession)
                                  && !connectionDialog.retailSyncRunning
