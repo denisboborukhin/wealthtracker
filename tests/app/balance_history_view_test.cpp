@@ -579,3 +579,34 @@ TEST_CASE("History chart axis uses round steps and exact signed labels") {
     CHECK(flatTicks.front().toMap().value("label") == QStringLiteral("0.01"));
     CHECK(flatTicks.front().toMap().value("y").toDouble() == 0.5);
 }
+
+TEST_CASE("Daily history computes change from the opening observation before grouping by day") {
+    const QDate day{2026, 1, 2};
+    auto opening = day.addDays(-1).startOfDay().addSecs(20 * 3600);
+    bool carried = true;
+    bool unknown = false;
+    SECTION("carried balance") {}
+    SECTION("actual observation at midnight") {
+        opening = day.startOfDay();
+        carried = false;
+    }
+    SECTION("first observation later in the day") {
+        opening = day.startOfDay().addSecs(8 * 3600);
+        carried = false;
+        unknown = true;
+    }
+    const auto closing = day.startOfDay().addSecs(12 * 3600);
+    const auto result = balance_history_chart({
+        capture(1, "a", opening.toUTC().toString(Qt::ISODateWithMs).toStdString(), {{"1", "A", "RUB", 10000}}),
+        capture(2, "a", closing.toUTC().toString(Qt::ISODateWithMs).toStdString(), {{"1", "A", "RUB", 13000}})},
+        {}, "RUB", {false, {}, day, day, true});
+    CHECK(result.value("openingValue").toString() == "100.00 RUB");
+    CHECK(result.value("openingObservedAt").toString() == opening.toString("dd.MM.yyyy HH:mm:ss"));
+    CHECK(result.value("baselineCarried").toBool() == carried);
+    CHECK(result.value("openingUnknown").toBool() == unknown);
+    CHECK(result.value("changeValue").toString() == "30 RUB");
+    CHECK(result.value("changePercent").toString() == "30 %");
+    const auto points = result.value("points").toList();
+    REQUIRE(points.size() == 1);
+    CHECK(points.front().toMap().value("label").toString() == "130.00 RUB");
+}
