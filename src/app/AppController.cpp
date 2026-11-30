@@ -411,6 +411,7 @@ public:
     std::unique_ptr<AlfaLoginCoordinator> alfa_login;
     QTimer alfa_auto_update_timer;
     QDateTime next_alfa_auto_update_at;
+    std::array<bool, 4> retail_refresh_interrupted{};
     std::unique_ptr<VtbLoginCoordinator> vtb_login;
     std::unique_ptr<OzonLoginCoordinator> ozon_login;
 #ifdef Q_OS_ANDROID
@@ -2011,6 +2012,11 @@ void AppController::clearDemoData() {
 }
 
 void AppController::lock() {
+    const bool wasLocked = std::exchange(locked_, true);
+    if (!wasLocked) {
+        private_->retail_refresh_interrupted = {
+            tbankSyncRunning(), alfaSyncRunning(), vtbSyncRunning(), ozonSyncRunning()};
+    }
     stopAlfaCashback();
     stopOzonCashback();
     stopTBankCashback();
@@ -2063,15 +2069,28 @@ void AppController::lock() {
         emit tbankConnectionChanged();
     }
     refreshBankConnections();
-    if (!locked_) {
-        locked_ = true;
-        emit lockedChanged();
-    }
+    if (!wasLocked) emit lockedChanged();
 }
 
 bool AppController::unlock() {
     if (locked_) {
         locked_ = false;
+        const auto interrupted = std::exchange(private_->retail_refresh_interrupted, {});
+        const auto now = QDateTime::currentDateTimeUtc();
+        const auto resume = [this, &now](bool pending, bool enabled, QTimer& timer, QDateTime& next,
+                                        void (AppController::*changed)()) {
+            if (!pending || !enabled || timer.isActive() || demo_mode_) return;
+            next = scheduleAutoUpdate(timer, now, 10);
+            (this->*changed)();
+        };
+        resume(interrupted[0], tbankAutoUpdate() && tbankConnected(),
+               private_->tbank_auto_update_timer, private_->next_tbank_auto_update_at, &AppController::tbankConnectionChanged);
+        resume(interrupted[1], alfaAutoUpdate() && alfaConnected(),
+               private_->alfa_auto_update_timer, private_->next_alfa_auto_update_at, &AppController::alfaConnectionChanged);
+        resume(interrupted[2], vtbAutoUpdate() && vtbConnected(),
+               private_->vtb_auto_update_timer, private_->next_vtb_auto_update_at, &AppController::vtbConnectionChanged);
+        resume(interrupted[3], ozonAutoUpdate() && ozonConnected(),
+               private_->ozon_auto_update_timer, private_->next_ozon_auto_update_at, &AppController::ozonConnectionChanged);
         emit lockedChanged();
     }
     return true;
@@ -2782,7 +2801,7 @@ void AppController::removeZenPlugin() {
 }
 
 bool AppController::prepareTBankConnection() {
-    if (demo_mode_) return false;
+    if (locked_ || demo_mode_) return false;
     const auto reportFailure = [this](QString message) {
         sync_status_ = std::move(message);
         tbank_login_status_ = sync_status_;
@@ -2910,7 +2929,7 @@ void AppController::acceptTBankSession(QByteArray session) {
 }
 
 bool AppController::synchronizeTBank() {
-    if (demo_mode_) return false;
+    if (locked_ || demo_mode_) return false;
     using wealthtracker::connectors::ConnectorError;
     using wealthtracker::connectors::ErrorCode;
     using wealthtracker::connectors::TBankRetailClient;
@@ -3117,7 +3136,7 @@ void AppController::disconnectTBank() {
 }
 
 bool AppController::prepareAlfaConnection() {
-    if (demo_mode_) return false;
+    if (locked_ || demo_mode_) return false;
     const auto reportFailure = [this](QString message) {
         sync_status_ = std::move(message);
         alfa_login_status_ = sync_status_;
@@ -3181,7 +3200,7 @@ void AppController::cancelAlfaLogin() {
 }
 
 bool AppController::synchronizeAlfa() {
-    if (demo_mode_) return false;
+    if (locked_ || demo_mode_) return false;
     if (alfaSyncRunning() || alfaLoginActive()) {
         sync_status_ = QStringLiteral("Альфа-Банк уже выполняет вход или синхронизацию");
         alfa_login_status_ = sync_status_;
@@ -3246,7 +3265,7 @@ void AppController::disconnectAlfa() {
 }
 
 bool AppController::prepareVtbConnection() {
-    if (demo_mode_) return false;
+    if (locked_ || demo_mode_) return false;
     const auto reportFailure = [this](QString message) {
         sync_status_ = std::move(message);
         vtb_login_status_ = sync_status_;
@@ -3298,7 +3317,7 @@ void AppController::cancelVtbLogin() {
 }
 
 bool AppController::synchronizeVtb() {
-    if (demo_mode_) return false;
+    if (locked_ || demo_mode_) return false;
     if (vtbSyncRunning() || vtbLoginActive()) {
         sync_status_ = QStringLiteral("ВТБ уже выполняет вход или синхронизацию");
         vtb_login_status_ = sync_status_;
@@ -3363,7 +3382,7 @@ void AppController::disconnectVtb() {
 }
 
 bool AppController::prepareOzonConnection() {
-    if (demo_mode_) return false;
+    if (locked_ || demo_mode_) return false;
     const auto reportFailure = [this](QString message) {
         sync_status_ = std::move(message);
         ozon_login_status_ = sync_status_;
@@ -3415,7 +3434,7 @@ void AppController::cancelOzonLogin() {
 }
 
 bool AppController::synchronizeOzon() {
-    if (demo_mode_) return false;
+    if (locked_ || demo_mode_) return false;
     stopOzonCashback();
     if (ozonSyncRunning() || ozonLoginActive()) {
         sync_status_ = QStringLiteral("Ozon Банк уже выполняет вход или синхронизацию");

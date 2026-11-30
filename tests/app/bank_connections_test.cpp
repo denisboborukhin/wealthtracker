@@ -154,6 +154,8 @@ class BufferedNetworkReply final : public QNetworkReply {
 
 class TBankNetworkFixture final : public QNetworkAccessManager {
   public:
+    int requests = 0;
+    int delay = 0;
     int unexpectedRequests = 0;
     int readCalls = 0;
     bool allRequestsDisableHttp2 = true;
@@ -165,6 +167,7 @@ class TBankNetworkFixture final : public QNetworkAccessManager {
     QNetworkReply* createRequest(const Operation operation, const QNetworkRequest& request,
                                  QIODevice*) override {
         REQUIRE(operation == GetOperation);
+        ++requests;
         allRequestsDisableHttp2 &=
             !request.attribute(QNetworkRequest::Http2AllowedAttribute).toBool();
 
@@ -182,7 +185,7 @@ class TBankNetworkFixture final : public QNetworkAccessManager {
             FAIL_CHECK("Retail T-Bank requested an unexpected route");
         }
         return new BufferedNetworkReply(
-            request, std::move(body), 0,
+            request, std::move(body), delay,
             failAccounts ? QNetworkReply::RemoteHostClosedError : QNetworkReply::NoError,
             &readCalls, this);
     }
@@ -1024,6 +1027,44 @@ TEST_CASE("T-Bank credential read failure preserves its session and last balance
     CHECK_FALSE(controller.synchronizeTBank());
     CHECK_FALSE(controller.tbankConnected());
     CHECK_FALSE(controller.retailConnectionState(QStringLiteral("tbank-retail")).value("savedSession").toBool());
+}
+
+TEST_CASE("Unlock rearms a retail refresh interrupted by privacy lock exactly once") {
+    const TBankSettingsCleanup cleanup;
+    auto credentials = std::make_unique<MemoryCredentialBackend>();
+    credentials->values.insert(QStringLiteral("tbank-retail-session"), QByteArrayLiteral("connected-session-123456789"));
+    auto network = std::make_unique<TBankNetworkFixture>();
+    auto* observed = network.get();
+    observed->delay = 30'000;
+    wealthtracker::app::AppController controller(std::move(credentials), std::move(network), nullptr);
+    REQUIRE(waitUntil([&] { return controller.tbankSyncRunning() && observed->requests == 1; }));
+    controller.lock();
+    REQUIRE_FALSE(controller.tbankSyncRunning());
+    CHECK_FALSE(controller.synchronizeTBank());
+    CHECK(observed->requests == 1);
+    bool shouldRetry = true;
+    SECTION("automatic updates stay enabled") {}
+    SECTION("automatic updates are disabled while locked") {
+        controller.setTBankAutoUpdate(false);
+        shouldRetry = false;
+    }
+    SECTION("the bank is disconnected while locked") {
+        controller.disconnectTBank();
+        shouldRetry = false;
+    }
+    observed->delay = 0;
+    REQUIRE(controller.unlock());
+    const auto next = controller.tbankNextSync();
+    REQUIRE(controller.unlock());
+    CHECK(controller.tbankNextSync() == next);
+    if (shouldRetry) {
+        CHECK(next != QStringLiteral("После успешного обновления"));
+        REQUIRE(waitUntil([&] { return controller.accounts()->rowCount() == 2; }, 13'000));
+        CHECK(observed->requests == 2);
+    } else {
+        CHECK(observed->requests == 1);
+        CHECK(next == (controller.tbankConnected() ? QStringLiteral("Выключено") : QStringLiteral("После подключения")));
+    }
 }
 
 TEST_CASE("T-Bank authentication rejection preserves credentials without startup writes") {
