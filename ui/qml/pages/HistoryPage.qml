@@ -12,16 +12,7 @@ Flickable {
     property var selectedConnectionIds: []
     property string fromDate: ""
     property string toDate: ""
-    property var summary: ({})
-    property bool ready: false
     readonly property var connectionOptions: app.balanceHistoryConnections || []
-    readonly property var totals: (summary.totals || []).filter(function(total) {
-        return total.currency === historyChart.selectedCurrency
-    })
-    readonly property var banks: (summary.banks || []).filter(function(bank) {
-        return bank.currency === historyChart.selectedCurrency
-    })
-    readonly property string errorText: summary.error || app.balanceHistoryError || ""
 
     contentWidth: width
     contentHeight: Math.max(height, content.implicitHeight + Theme.pageMargin * 2)
@@ -30,10 +21,6 @@ Flickable {
     clip: true
     ScrollBar.vertical: ScrollBar {}
 
-    function refresh() {
-        summary = app.demoMode ? {}
-                  : app.balanceHistorySummary(selectedConnectionIds, !allConnections, fromDate, toDate)
-    }
     function allConnectionIds() {
         return connectionOptions.map(function(connection) { return connection.id })
     }
@@ -44,16 +31,6 @@ Flickable {
         else if (!selected && index >= 0) ids.splice(index, 1)
         selectedConnectionIds = ids
         allConnections = false
-    }
-    Component.onCompleted: { ready = true; refresh() }
-    onAllConnectionsChanged: if (ready) Qt.callLater(refresh)
-    onSelectedConnectionIdsChanged: if (ready) Qt.callLater(refresh)
-    onFromDateChanged: if (ready) Qt.callLater(refresh)
-    onToDateChanged: if (ready) Qt.callLater(refresh)
-    Connections {
-        target: page.app
-        function onBalanceHistoryChanged() { page.refresh() }
-        function onDemoModeChanged() { page.refresh() }
     }
 
     ColumnLayout {
@@ -179,55 +156,46 @@ Flickable {
             }
         }
 
-        Text {
+        SectionCard {
+            id: totalCard
+            readonly property var summary: historyChart.chartData
+            visible: Boolean(summary.lastValue)
             Layout.fillWidth: true
-            visible: page.errorText.length > 0
-            text: page.errorText
-            color: Theme.negative
-            font.pixelSize: 12
-            wrapMode: Text.WordWrap
-        }
-        Repeater {
-            model: page.totals
-            delegate: SectionCard {
-                id: totalCard
-                required property var modelData
-                Layout.fillWidth: true
-                implicitHeight: totalContent.implicitHeight + 32
-                ColumnLayout {
-                    id: totalContent
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    anchors.margins: 16
-                    spacing: 8
-                    Text { text: qsTr("Общий остаток"); color: Theme.textMuted; font.pixelSize: 12 }
-                    Text {
-                        Layout.fillWidth: true
-                        text: totalCard.modelData.lastValue || "—"
-                        color: Theme.text
-                        font.pixelSize: 28
-                        font.weight: Font.DemiBold
-                        wrapMode: Text.WrapAnywhere
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        text: qsTr("Изменение: %1").arg(totalCard.modelData.changeValue || "—")
-                              + (totalCard.modelData.changePercent ? " (" + totalCard.modelData.changePercent + ")" : "")
-                        color: Theme.textMuted
-                        font.pixelSize: 12
-                        wrapMode: Text.WordWrap
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        visible: Boolean(totalCard.modelData.baselineCarried || totalCard.modelData.openingUnknown)
-                        text: totalCard.modelData.baselineCarried
-                              ? qsTr("Начало периода: последний известный остаток до выбранной даты.")
-                              : qsTr("На начало периода данных нет; изменение считается с первого снимка.")
-                        color: Theme.textMuted
-                        font.pixelSize: 10
-                        wrapMode: Text.WordWrap
-                    }
+            implicitHeight: totalContent.implicitHeight + 32
+            ColumnLayout {
+                id: totalContent
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: 16
+                spacing: 8
+                Text { text: qsTr("Общий остаток"); color: Theme.textMuted; font.pixelSize: 12 }
+                Text {
+                    Layout.fillWidth: true
+                    objectName: "historyTotalBalance"
+                    text: totalCard.summary.lastValue || "—"
+                    color: Theme.text
+                    font.pixelSize: 28
+                    font.weight: Font.DemiBold
+                    wrapMode: Text.WrapAnywhere
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: qsTr("Изменение: %1").arg(totalCard.summary.changeValue || "—")
+                          + (totalCard.summary.changePercent ? " (" + totalCard.summary.changePercent + ")" : "")
+                    color: Theme.textMuted
+                    font.pixelSize: 12
+                    wrapMode: Text.WordWrap
+                }
+                Text {
+                    Layout.fillWidth: true
+                    visible: Boolean(totalCard.summary.baselineCarried || totalCard.summary.openingUnknown)
+                    text: totalCard.summary.baselineCarried
+                          ? qsTr("Начало периода: последний известный остаток до выбранной даты.")
+                          : qsTr("На начало периода данных нет; изменение считается с первого снимка.")
+                    color: Theme.textMuted
+                    font.pixelSize: 10
+                    wrapMode: Text.WordWrap
                 }
             }
         }

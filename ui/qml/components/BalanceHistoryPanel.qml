@@ -21,6 +21,7 @@ SectionCard {
     property var currencyChoices: []
     property var chartData: ({})
     property bool ready: false
+    property bool reloadPending: true
     readonly property var points: chartData.points || []
     readonly property var series: chartData.series || []
     readonly property bool hasComposition: selectedAccountId.length === 0
@@ -41,6 +42,13 @@ SectionCard {
     }
 
     function reload() {
+        reloadPending = true
+        if (ready && visible) Qt.callLater(reloadIfVisible)
+    }
+
+    function reloadIfVisible() {
+        if (!visible || !reloadPending) return
+        reloadPending = false
         const accounts = app.balanceHistoryAccounts || []
         let filteredAccounts = []
         for (let index = 0; index < accounts.length; ++index) {
@@ -88,10 +96,11 @@ SectionCard {
         reload()
     }
     onAppChanged: if (ready) reload()
-    onConnectionIdsChanged: if (ready) Qt.callLater(reload)
-    onRestrictConnectionsChanged: if (ready) Qt.callLater(reload)
-    onFromDateChanged: if (ready) Qt.callLater(reload)
-    onToDateChanged: if (ready) Qt.callLater(reload)
+    onVisibleChanged: if (visible && reloadPending) reload()
+    onConnectionIdsChanged: reload()
+    onRestrictConnectionsChanged: reload()
+    onFromDateChanged: reload()
+    onToDateChanged: reload()
 
     Connections {
         target: panel.app
