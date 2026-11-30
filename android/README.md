@@ -58,6 +58,9 @@ The phone layout uses a top navigation selector, single-column forms and cards,
 and scrollable pages. Bank login opens a separate full-screen native view. DOM
 storage is enabled for bank frontends and removed for the selected bank on
 explicit disconnect using WebView’s site-scoped deletion API. Bank connections
+with unfinished deletion resume cleanup on app launch. If cleanup fails, the
+bank dialog offers **Удалить данные банка** and enables login after cleanup succeeds.
+Bank connections
 require an up-to-date Android System WebView with browsing-data deletion support;
 older providers receive an update message before login. Certificate failures remain blocked and receive a visible
 status message. The APK includes the bank-recommended Russian Trusted Root CA

@@ -15,6 +15,7 @@
 #include <QWindow>
 
 #include <expected>
+#include <functional>
 #include <memory>
 #include <optional>
 
@@ -268,6 +269,8 @@ private:
     void initializeRefreshTimers();
     void persistBankCashback(const QString& bank, bool remove = false);
     void restoreSavedBalances();
+    bool persistRetailDisconnect(const QString& connectorId, QString& status);
+    std::function<void(bool)> retailCleanupCompletion(const QString& connectorId);
     void startVtbCashback();
     void stopVtbCashback(bool clearData = false);
     void startTBankCashback();

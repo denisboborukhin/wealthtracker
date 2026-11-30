@@ -61,17 +61,31 @@ using wealthtracker::connectors::Money;
 using wealthtracker::connectors::NormalizedBatch;
 using wealthtracker::connectors::ZenPluginDescriptor;
 
+const std::array retailConnectionIds{QStringLiteral("tbank-retail"), QStringLiteral("alfa-retail"),
+                                     QStringLiteral("vtb-retail"), QStringLiteral("ozon-retail")};
+
 template <typename Method, typename... Args>
 void dispatchRetail(AppController* controller, const QString& connectorId,
                     const std::array<Method, 4>& methods, Args... args) {
-    const std::array ids{QStringLiteral("tbank-retail"), QStringLiteral("alfa-retail"),
-                         QStringLiteral("vtb-retail"), QStringLiteral("ozon-retail")};
-    for (std::size_t index = 0; index < ids.size(); ++index) {
-        if (connectorId == ids[index]) {
+    for (std::size_t index = 0; index < retailConnectionIds.size(); ++index) {
+        if (connectorId == retailConnectionIds[index]) {
             (controller->*methods[index])(args...);
             return;
         }
     }
+}
+
+[[maybe_unused]] QString retailCleanupKey(const QString& connectorId) {
+    return QStringLiteral("retailBrowserCleanup/") + connectorId;
+}
+
+bool retailCleanupPending(const QString& connectorId) {
+#ifdef Q_OS_ANDROID
+    return QSettings{}.value(retailCleanupKey(connectorId), false).toBool();
+#else
+    Q_UNUSED(connectorId);
+    return false;
+#endif
 }
 
 #ifdef Q_OS_ANDROID
@@ -246,6 +260,10 @@ QString retailBankInstitution(const QString& connectorId) {
     return match == retailBankDefinitions().cend() ? QString{} : match->institution;
 }
 
+QString retailCleanupProgress(const QString& connectorId) {
+    return QStringLiteral("%1: удаляем данные банка…").arg(retailBankInstitution(connectorId));
+}
+
 QString connectorAccent(const QString& connectorId) {
     if (connectorId == QStringLiteral("alfa-api") ||
         connectorId == QStringLiteral("alfa-retail")) {
@@ -415,6 +433,7 @@ public:
     std::unique_ptr<VtbLoginCoordinator> vtb_login;
     std::unique_ptr<OzonLoginCoordinator> ozon_login;
 #ifdef Q_OS_ANDROID
+    QSet<QString> retail_cleanup_running;
     BankWindowDisplay tbank_display;
     BankWindowDisplay alfa_display;
     BankWindowDisplay vtb_display;
@@ -965,6 +984,13 @@ AppController::AppController(std::unique_ptr<CredentialBackend> credentials,
     private_->activity[QStringLiteral("alfa-retail")].connected = restored.alfaConnected;
     private_->activity[QStringLiteral("vtb-retail")].connected = restored.vtbConnected;
     private_->activity[QStringLiteral("ozon-retail")].connected = restored.ozonConnected;
+#ifdef Q_OS_ANDROID
+    for (const auto& id : retailConnectionIds) {
+        if (!retailCleanupPending(id)) continue;
+        private_->activity[id] = {};
+        QTimer::singleShot(0, this, [this, id] { disconnectRetailConnection(id); });
+    }
+#endif
     if (restored.plugin) {
         private_->plugin.select(std::move(*restored.plugin));
         private_->plugin.setConfiguredStateKey(
@@ -1380,16 +1406,32 @@ QString AppController::zenPluginNextSync() const {
 }
 
 QVariantMap AppController::retailConnectionState(const QString& connectorId) {
-    const auto snapshot = [](bool connected, bool loginActive, bool syncRunning,
+    const auto snapshot = [
+#ifdef Q_OS_ANDROID
+        this, &connectorId
+#endif
+    ](bool connected, bool loginActive, bool syncRunning,
                              bool autoUpdate, const QString& lastSync, const QString& nextSync,
                              const QString& status, QWindow* webView, bool certificateHelp = false) {
-        return QVariantMap{{QStringLiteral("supported"), true},
+        QVariantMap result{{QStringLiteral("supported"), true},
             {QStringLiteral("connected"), connected}, {QStringLiteral("loginActive"), loginActive},
             {QStringLiteral("syncRunning"), syncRunning}, {QStringLiteral("autoUpdate"), autoUpdate},
             {QStringLiteral("lastSync"), lastSync}, {QStringLiteral("nextSync"), nextSync},
             {QStringLiteral("loginStatus"), status},
             {QStringLiteral("webView"), QVariant::fromValue(webView)},
             {QStringLiteral("certificateHelpRequired"), certificateHelp}};
+#ifdef Q_OS_ANDROID
+        if (retailCleanupPending(connectorId)) {
+            const bool running = private_->retail_cleanup_running.contains(connectorId);
+            result.insert(QStringLiteral("connected"), false);
+            result.insert(QStringLiteral("cleanupPending"), true);
+            result.insert(QStringLiteral("cleanupRunning"), running);
+            result.insert(QStringLiteral("loginStatus"), running
+                ? QStringLiteral("Удаляем данные банка…")
+                : QStringLiteral("Не удалось удалить данные банка. Повторите удаление."));
+        }
+#endif
+        return result;
     };
     if (connectorId == QStringLiteral("tbank-retail")) {
         auto state = snapshot(tbankConnected(), tbankLoginActive(), tbankSyncRunning(),
@@ -1441,6 +1483,57 @@ void AppController::setRetailAutoUpdate(const QString& connectorId, const bool e
 
 void AppController::disconnectRetailConnection(const QString& connectorId) {
     dispatchRetail(this, connectorId, std::array{&AppController::disconnectTBank, &AppController::disconnectAlfa, &AppController::disconnectVtb, &AppController::disconnectOzon});
+}
+
+bool AppController::persistRetailDisconnect(const QString& connectorId, QString& status) {
+#ifdef Q_OS_ANDROID
+    if (private_->retail_cleanup_running.contains(connectorId)) return false;
+    QSettings settings;
+    const auto key = retailCleanupKey(connectorId);
+    const bool alreadyPending = settings.value(key, false).toBool();
+    settings.setValue(key, true);
+    settings.sync();
+    if (settings.status() != QSettings::NoError) {
+        if (!alreadyPending) settings.remove(key);
+        status = QStringLiteral("Не удалось сохранить состояние отключения. Повторите отключение.");
+        sync_status_ = status;
+        emit syncStatusChanged();
+        emit retailConnectionChanged(connectorId);
+        return false;
+    }
+#else
+    Q_UNUSED(connectorId);
+    Q_UNUSED(status);
+#endif
+    return true;
+}
+
+std::function<void(bool)> AppController::retailCleanupCompletion(const QString& connectorId) {
+#ifdef Q_OS_ANDROID
+    private_->retail_cleanup_running.insert(connectorId);
+    const QPointer<AppController> guard(this);
+    return [guard, connectorId](bool success) {
+        if (!guard) return;
+        guard->private_->retail_cleanup_running.remove(connectorId);
+        if (success) {
+            QSettings settings;
+            const auto key = retailCleanupKey(connectorId);
+            settings.remove(key);
+            settings.sync();
+            if (settings.status() != QSettings::NoError) settings.setValue(key, true);
+        }
+        if (guard->sync_status_ == retailCleanupProgress(connectorId)) {
+            guard->sync_status_ = retailCleanupPending(connectorId)
+                ? QStringLiteral("%1: не удалось удалить данные банка.").arg(retailBankInstitution(connectorId))
+                : QStringLiteral("%1: данные браузера удалены.").arg(retailBankInstitution(connectorId));
+            emit guard->syncStatusChanged();
+        }
+        emit guard->retailConnectionChanged(connectorId);
+    };
+#else
+    Q_UNUSED(connectorId);
+    return {};
+#endif
 }
 
 bool AppController::openRetailCertificateInstructions(const QString& connectorId) {
@@ -2801,7 +2894,7 @@ void AppController::removeZenPlugin() {
 }
 
 bool AppController::prepareTBankConnection() {
-    if (locked_ || demo_mode_) return false;
+    if (locked_ || demo_mode_ || retailCleanupPending(QStringLiteral("tbank-retail"))) return false;
     const auto reportFailure = [this](QString message) {
         sync_status_ = std::move(message);
         tbank_login_status_ = sync_status_;
@@ -2929,7 +3022,7 @@ void AppController::acceptTBankSession(QByteArray session) {
 }
 
 bool AppController::synchronizeTBank() {
-    if (locked_ || demo_mode_) return false;
+    if (locked_ || demo_mode_ || retailCleanupPending(QStringLiteral("tbank-retail"))) return false;
     using wealthtracker::connectors::ConnectorError;
     using wealthtracker::connectors::ErrorCode;
     using wealthtracker::connectors::TBankRetailClient;
@@ -3090,13 +3183,14 @@ void AppController::setTBankAutoUpdate(const bool enabled) {
 }
 
 void AppController::disconnectTBank() {
+    const auto connectorId = QStringLiteral("tbank-retail");
+    if (!persistRetailDisconnect(connectorId, tbank_login_status_)) return;
     stopTBankCashback();
     if (private_->tbank_sync_coordinator) {
         private_->tbank_sync_coordinator->cancel();
         private_->tbank_sync_coordinator.clear();
     }
     private_->activity[QStringLiteral("tbank-retail")].refreshActive = false;
-    private_->tbank_login->cancel();
     private_->activity[QStringLiteral("tbank-retail")].loginActive = false;
     private_->tbank_auto_update_timer.stop();
     private_->next_tbank_auto_update_at = {};
@@ -3104,6 +3198,7 @@ void AppController::disconnectTBank() {
         const auto removed = private_->credentials->remove(
             QString::fromLatin1(tbankRetailCredentialKey));
         if (!removed) {
+            private_->tbank_login->cancel();
             tbank_login_status_ = QStringLiteral(
                 "Не удалось удалить сохранённую сессию Т-Банка. Повторите отключение.");
             sync_status_ = tbank_login_status_;
@@ -3119,7 +3214,7 @@ void AppController::disconnectTBank() {
     private_->activity[QStringLiteral("tbank-retail")].pendingSessionValidation = false;
     private_->activity[QStringLiteral("tbank-retail")].connected = false;
     private_->activity[QStringLiteral("tbank-retail")].loginActive = false;
-    private_->tbank_login->disconnectBank();
+    private_->tbank_login->disconnectBank(retailCleanupCompletion(connectorId));
     private_->tbank_auto_update_timer.stop();
     private_->next_tbank_auto_update_at = {};
     QSettings{}.remove(QStringLiteral("tbank"));
@@ -3129,14 +3224,14 @@ void AppController::disconnectTBank() {
         rebuildBankModels();
     }
     tbank_login_status_ = QStringLiteral("Т-Банк отключён");
-    sync_status_ = tbank_login_status_;
+    sync_status_ = retailCleanupPending(connectorId) ? retailCleanupProgress(connectorId) : tbank_login_status_;
     refreshBankConnections();
     emit syncStatusChanged();
     emit tbankConnectionChanged();
 }
 
 bool AppController::prepareAlfaConnection() {
-    if (locked_ || demo_mode_) return false;
+    if (locked_ || demo_mode_ || retailCleanupPending(QStringLiteral("alfa-retail"))) return false;
     const auto reportFailure = [this](QString message) {
         sync_status_ = std::move(message);
         alfa_login_status_ = sync_status_;
@@ -3200,7 +3295,7 @@ void AppController::cancelAlfaLogin() {
 }
 
 bool AppController::synchronizeAlfa() {
-    if (locked_ || demo_mode_) return false;
+    if (locked_ || demo_mode_ || retailCleanupPending(QStringLiteral("alfa-retail"))) return false;
     if (alfaSyncRunning() || alfaLoginActive()) {
         sync_status_ = QStringLiteral("Альфа-Банк уже выполняет вход или синхронизацию");
         alfa_login_status_ = sync_status_;
@@ -3243,8 +3338,10 @@ void AppController::setAlfaAutoUpdate(const bool enabled) {
 }
 
 void AppController::disconnectAlfa() {
+    const auto connectorId = QStringLiteral("alfa-retail");
+    if (!persistRetailDisconnect(connectorId, alfa_login_status_)) return;
     stopAlfaCashback(true);
-    private_->alfa_login->disconnectBank();
+    private_->alfa_login->disconnectBank(retailCleanupCompletion(connectorId));
     private_->activity[QStringLiteral("alfa-retail")].refreshActive = false;
     private_->activity[QStringLiteral("alfa-retail")].connected = false;
     private_->activity[QStringLiteral("alfa-retail")].loginActive = false;
@@ -3257,7 +3354,7 @@ void AppController::disconnectAlfa() {
         rebuildBankModels();
     }
     alfa_login_status_ = QStringLiteral("Альфа-Банк отключён");
-    sync_status_ = alfa_login_status_;
+    sync_status_ = retailCleanupPending(connectorId) ? retailCleanupProgress(connectorId) : alfa_login_status_;
     refreshBankConnections();
     emit dashboardChanged();
     emit syncStatusChanged();
@@ -3265,7 +3362,7 @@ void AppController::disconnectAlfa() {
 }
 
 bool AppController::prepareVtbConnection() {
-    if (locked_ || demo_mode_) return false;
+    if (locked_ || demo_mode_ || retailCleanupPending(QStringLiteral("vtb-retail"))) return false;
     const auto reportFailure = [this](QString message) {
         sync_status_ = std::move(message);
         vtb_login_status_ = sync_status_;
@@ -3317,7 +3414,7 @@ void AppController::cancelVtbLogin() {
 }
 
 bool AppController::synchronizeVtb() {
-    if (locked_ || demo_mode_) return false;
+    if (locked_ || demo_mode_ || retailCleanupPending(QStringLiteral("vtb-retail"))) return false;
     if (vtbSyncRunning() || vtbLoginActive()) {
         sync_status_ = QStringLiteral("ВТБ уже выполняет вход или синхронизацию");
         vtb_login_status_ = sync_status_;
@@ -3360,8 +3457,10 @@ void AppController::setVtbAutoUpdate(const bool enabled) {
 }
 
 void AppController::disconnectVtb() {
+    const auto connectorId = QStringLiteral("vtb-retail");
+    if (!persistRetailDisconnect(connectorId, vtb_login_status_)) return;
     stopVtbCashback(true);
-    private_->vtb_login->disconnectBank();
+    private_->vtb_login->disconnectBank(retailCleanupCompletion(connectorId));
     private_->activity[QStringLiteral("vtb-retail")].refreshActive = false;
     private_->activity[QStringLiteral("vtb-retail")].connected = false;
     private_->activity[QStringLiteral("vtb-retail")].loginActive = false;
@@ -3374,7 +3473,7 @@ void AppController::disconnectVtb() {
         rebuildBankModels();
     }
     vtb_login_status_ = QStringLiteral("ВТБ отключён");
-    sync_status_ = vtb_login_status_;
+    sync_status_ = retailCleanupPending(connectorId) ? retailCleanupProgress(connectorId) : vtb_login_status_;
     refreshBankConnections();
     emit dashboardChanged();
     emit syncStatusChanged();
@@ -3382,7 +3481,7 @@ void AppController::disconnectVtb() {
 }
 
 bool AppController::prepareOzonConnection() {
-    if (locked_ || demo_mode_) return false;
+    if (locked_ || demo_mode_ || retailCleanupPending(QStringLiteral("ozon-retail"))) return false;
     const auto reportFailure = [this](QString message) {
         sync_status_ = std::move(message);
         ozon_login_status_ = sync_status_;
@@ -3434,7 +3533,7 @@ void AppController::cancelOzonLogin() {
 }
 
 bool AppController::synchronizeOzon() {
-    if (locked_ || demo_mode_) return false;
+    if (locked_ || demo_mode_ || retailCleanupPending(QStringLiteral("ozon-retail"))) return false;
     stopOzonCashback();
     if (ozonSyncRunning() || ozonLoginActive()) {
         sync_status_ = QStringLiteral("Ozon Банк уже выполняет вход или синхронизацию");
@@ -3477,8 +3576,10 @@ void AppController::setOzonAutoUpdate(const bool enabled) {
 }
 
 void AppController::disconnectOzon() {
+    const auto connectorId = QStringLiteral("ozon-retail");
+    if (!persistRetailDisconnect(connectorId, ozon_login_status_)) return;
     stopOzonCashback(true);
-    private_->ozon_login->disconnectBank();
+    private_->ozon_login->disconnectBank(retailCleanupCompletion(connectorId));
     private_->activity[QStringLiteral("ozon-retail")].refreshActive = false;
     private_->activity[QStringLiteral("ozon-retail")].connected = false;
     private_->activity[QStringLiteral("ozon-retail")].loginActive = false;
@@ -3491,7 +3592,7 @@ void AppController::disconnectOzon() {
         rebuildBankModels();
     }
     ozon_login_status_ = QStringLiteral("Ozon Банк отключён");
-    sync_status_ = ozon_login_status_;
+    sync_status_ = retailCleanupPending(connectorId) ? retailCleanupProgress(connectorId) : ozon_login_status_;
     refreshBankConnections();
     emit dashboardChanged();
     emit syncStatusChanged();

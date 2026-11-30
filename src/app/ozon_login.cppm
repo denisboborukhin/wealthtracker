@@ -135,7 +135,7 @@ public:
 
     void cancel() { stop(true, !persistentBankBrowserSessions && mode_ == Mode::Login); }
 
-    void disconnectBank() {
+    void disconnectBank([[maybe_unused]] std::function<void(bool)> completed = {}) {
 #ifdef Q_OS_MACOS
         clearing_browser_data_ = true;
         const QPointer<OzonLoginCoordinator> guard(this);
@@ -147,11 +147,9 @@ public:
 #elif defined(Q_OS_ANDROID)
         clearing_browser_data_ = true;
         const QPointer<OzonLoginCoordinator> guard(this);
-        clearAndroidBankData(web_view_.get(), {QStringLiteral("finance.ozon.ru"), QStringLiteral("sso.ozon.ru")}, [guard](bool success) {
-            if (!guard) return;
-            guard->clearing_browser_data_ = !success;
-            if (!success) guard->reportStatus(QStringLiteral("Не удалось удалить данные Ozon Банка. "
-                                                             "Новый вход заблокирован."));
+        clearAndroidBankData(web_view_.get(), {QStringLiteral("finance.ozon.ru"), QStringLiteral("sso.ozon.ru")}, [guard, completed = std::move(completed)](bool success) {
+            if (guard) guard->clearing_browser_data_ = !success;
+            if (completed) completed(success);
         });
         stop(true);
 #else

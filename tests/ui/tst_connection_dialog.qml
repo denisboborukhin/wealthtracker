@@ -45,6 +45,14 @@ TestCase {
             states[id].loginActive = false
             retailConnectionChanged(id)
         }
+        function disconnectRetailConnection(id) {
+            calls.push(["disconnect", id])
+            states[id].connected = false
+            states[id].cleanupPending = true
+            states[id].cleanupRunning = true
+            states[id].loginStatus = "Удаляем данные банка…"
+            retailConnectionChanged(id)
+        }
         function openRetailCertificateInstructions(id) { calls.push(["certificates", id]); return true }
     }
     Component { id: pageComponent; ConnectionsPage {} }
@@ -168,6 +176,38 @@ TestCase {
         const institution = findChild(openedDialog, "connectionInstitution")
         compare(institution.textFormat, Text.PlainText)
         compare(institution.text, markup)
+    }
+
+    function test_androidCleanupRetryFromDisconnectedDialog() {
+        const page = createPage(320)
+        const id = "vtb-retail"
+        const dialog = open(page, id)
+        const openBank = findChild(dialog, "openRetailBank")
+        const disconnect = findChild(dialog, "disconnectRetailBank")
+        verify(disconnect.visible && disconnect.enabled)
+        verify(waitForRendering(disconnect))
+        mouseClick(disconnect)
+        verify(dialog.opened)
+        verify(!openBank.visible)
+        verify(disconnect.visible && !disconnect.enabled)
+        compare(disconnect.text, "Удалить данные банка")
+
+        mock.states[id].cleanupRunning = false
+        mock.states[id].loginStatus = "Не удалось удалить данные банка. Повторите удаление."
+        mock.retailConnectionChanged(id)
+        verify(disconnect.enabled && !openBank.visible)
+        verify(waitForRendering(dialog.contentItem))
+        const x = disconnect.mapToItem(dialog.contentItem, 0, 0).x
+        verify(x >= 0 && x + disconnect.width <= dialog.contentItem.width)
+        mouseClick(disconnect)
+        compare(mock.calls.slice(-2), [["disconnect", id], ["disconnect", id]])
+        verify(!disconnect.enabled)
+
+        mock.states[id].cleanupPending = false
+        mock.states[id].cleanupRunning = false
+        mock.retailConnectionChanged(id)
+        verify(openBank.visible && openBank.enabled)
+        verify(!disconnect.visible)
     }
 
 }

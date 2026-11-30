@@ -315,6 +315,7 @@ Item {
                         objectName: "openRetailBank"
                         visible: connectionDialog.builtinRetail
                                  && !connectionDialog.retailLoginActive
+                                 && !selectedRetail.cleanupPending
                         text: qsTr("Открыть банк")
                         primary: true
                         onClicked: selectedRetail.beginLogin()
@@ -397,15 +398,19 @@ Item {
                     }
                     ActionButton {
                         objectName: "disconnectRetailBank"
+                        Layout.columnSpan: selectedRetail.cleanupPending && connectionActions.compact ? 2 : 1
                         visible: connectionDialog.builtinRetail
-                                 && (connectionDialog.effectiveConnected || selectedRetail.savedSession)
+                                 && (connectionDialog.effectiveConnected || selectedRetail.savedSession
+                                     || selectedRetail.cleanupPending)
                                  && !connectionDialog.retailSyncRunning
                                  && !connectionDialog.retailLoginActive
-                        text: qsTr("Отключить")
+                        enabled: !selectedRetail.cleanupRunning
+                        text: selectedRetail.cleanupPending ? qsTr("Удалить данные банка") : qsTr("Отключить")
                         destructive: true
                         onClicked: {
                             selectedRetail.disconnectBank()
-                            connectionDialog.close()
+                            if (!selectedRetail.cleanupPending && Qt.platform.os !== "android")
+                                connectionDialog.close()
                         }
                     }
                 }
