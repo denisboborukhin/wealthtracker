@@ -759,6 +759,7 @@ void AppController::persistBankCashback(const QString& bank, const bool remove) 
 }
 
 void AppController::restoreSavedBalances() {
+    QSettings settings;
     QMap<QString, const wealthtracker::storage::BalanceCapture*> latest;
     for (const auto& capture : private_->history.captures()) {
         const auto id = QString::fromStdString(capture.connection_id);
@@ -766,7 +767,8 @@ void AppController::restoreSavedBalances() {
             : id == QStringLiteral("alfa-retail") ? alfaConnected()
             : id == QStringLiteral("vtb-retail") ? vtbConnected()
             : id == QStringLiteral("ozon-retail") ? ozonConnected()
-            : connected_bank_ids_.contains(id);
+            : connected_bank_ids_.contains(id) &&
+                !settings.value(QStringLiteral("balanceRestore/") + id, false).toBool();
         if (connected) latest.insert(id, &capture);
     }
     for (auto it = latest.cbegin(); it != latest.cend(); ++it) {
@@ -795,7 +797,8 @@ void AppController::recordBalanceHistory(const QString& connectorId) {
     const auto configuration = bankConfiguration(connectorId);
     auto institution = configuration ? configuration->institution : retailBankInstitution(connectorId);
     if (institution.isEmpty()) institution = private_->bank_institutions.value(connectorId);
-    (void)private_->history.appendBank(connectorId, institution, *batch);
+    if (private_->history.appendBank(connectorId, institution, *batch) && configuration)
+        QSettings{}.remove(QStringLiteral("balanceRestore/") + connectorId);
     emit balanceHistoryChanged();
 }
 
@@ -2092,10 +2095,25 @@ bool AppController::saveBankToken(const QString& connectorId,
         emit syncStatusChanged();
         return false;
     }
+    // Persist the restore guard before changing the credential. A restart
+    // between the two writes must never show the previous account's balance.
+    QSettings settings;
+    const auto restoreKey = QStringLiteral("balanceRestore/") + connectorId;
+    const bool awaitingCapture = settings.value(restoreKey, false).toBool();
+    settings.setValue(restoreKey, true);
+    settings.sync();
+    if (settings.status() != QSettings::NoError) {
+        encoded.fill('\0');
+        sync_status_ = QStringLiteral("Не удалось сохранить состояние подключения");
+        emit syncStatusChanged();
+        return false;
+    }
+
     const auto result = private_->credentials->put(
         configuration->credentialKey, encoded);
     encoded.fill('\0');
     if (!result) {
+        if (!awaitingCapture) settings.remove(restoreKey);
         sync_status_ = result.error();
         emit syncStatusChanged();
         return false;

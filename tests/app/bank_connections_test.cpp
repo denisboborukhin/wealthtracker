@@ -1606,3 +1606,56 @@ TEST_CASE("T-Bank disconnect reports durable deletion failure and permits retry"
     CHECK(reopened.tbankLoginStatus() == QStringLiteral("Т-Банк отключён"));
     CHECK(reopened.connectionStates().value("tbank-retail").toMap().value("state") == "disconnected");
 }
+
+TEST_CASE("A different investment token cannot restore the previous account's balance") {
+    QTemporaryDir directory;
+    REQUIRE(directory.isValid());
+    QSettings{}.remove(QStringLiteral("balanceRestore/t-invest"));
+    const auto path = directory.filePath(QStringLiteral("balances.db"));
+    QHash<QString, QByteArray> saved;
+    {
+        auto credentials = std::make_unique<MemoryCredentialBackend>();
+        auto* observed = credentials.get();
+        // Pre-upgrade credentials and a history database without any restore marker.
+        observed->values.insert(QStringLiteral("t-invest-readonly"), QByteArrayLiteral("first-readonly-fixture-token"));
+        wealthtracker::app::AppController controller(std::move(credentials),
+            std::make_unique<InvestmentNetworkFixture>(), nullptr, path);
+        controller.synchronizeInvestments();
+        REQUIRE(waitUntil([&] { return controller.accounts()->rowCount() == 1; }));
+        saved = observed->values;
+    }
+    {
+        auto credentials = std::make_unique<MemoryCredentialBackend>();
+        auto* observed = credentials.get();
+        observed->values = saved;
+        auto network = std::make_unique<InvestmentNetworkFixture>();
+        network->failPortfolio = true;
+        wealthtracker::app::AppController controller(std::move(credentials), std::move(network), nullptr, path);
+        REQUIRE(controller.accounts()->rowCount() == 1);
+        controller.removeInvestmentToken();
+        REQUIRE(controller.saveInvestmentToken(QStringLiteral("second-readonly-fixture-token")));
+        controller.synchronizeInvestments();
+        REQUIRE(waitUntil([&] { return controller.syncStatus().contains(QStringLiteral("Ошибка Т-Инвест")); }));
+        saved = observed->values;
+    }
+    QString lastObservation;
+    {
+        auto credentials = std::make_unique<MemoryCredentialBackend>();
+        credentials->values = saved;
+        auto network = std::make_unique<InvestmentNetworkFixture>();
+        network->multipleAccounts = true;
+        wealthtracker::app::AppController controller(std::move(credentials), std::move(network), nullptr, path);
+        CHECK(controller.accounts()->rowCount() == 0);
+        CHECK(controller.balanceHistoryChart({}, QStringLiteral("RUB")).value("lastValue") == QStringLiteral("120.50 RUB"));
+        controller.synchronizeInvestments();
+        REQUIRE(waitUntil([&] { return controller.accounts()->rowCount() == 2; }));
+        lastObservation = controller.netWorthUpdatedAt();
+        REQUIRE_FALSE(lastObservation.isEmpty());
+    }
+    auto credentials = std::make_unique<MemoryCredentialBackend>();
+    credentials->values = saved;
+    wealthtracker::app::AppController restored(std::move(credentials),
+        std::make_unique<FailedInvestmentNetworkFixture>(), nullptr, path);
+    CHECK(restored.accounts()->rowCount() == 2);
+    CHECK(restored.netWorthUpdatedAt() == lastObservation);
+}
