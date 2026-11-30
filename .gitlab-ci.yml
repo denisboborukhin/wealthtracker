@@ -12,12 +12,15 @@ stages:
 source-checks:
   stage: verify
   image: python:3.12-slim-bookworm@sha256:935c3c5b12357a7e10caa9c1e6ca5692344d97cf229832ef584be2cec9fc03df
+  variables:
+    GIT_DEPTH: "0"
   before_script:
     - apt-get update && apt-get install -y --no-install-recommends git nodejs
     - python -m pip install conan==2.19.1
   script:
     - conan inspect .
-    - git check-ignore tasks/todo.md tasks/lessons.md android/.local/user/debug.keystore android/output/test.apk
+    - sh scripts/check_ignored_paths.sh
+    - python scripts/check_release_version.py --base "${CI_MERGE_REQUEST_DIFF_BASE_SHA:-${CI_COMMIT_BEFORE_SHA:-}}"
     - |
       for script in scripts/bootstrap.sh scripts/configure.sh scripts/verify.sh android/build.sh android/verify.sh; do
         sh -n "$script" || exit
