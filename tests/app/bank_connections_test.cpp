@@ -66,6 +66,10 @@ public:
 
     std::expected<std::optional<QByteArray>, QString>
     get(const QString& key) override {
+        if (key == failNextRead) {
+            failNextRead.clear();
+            return std::unexpected(QStringLiteral("Fixture read failed"));
+        }
         const auto value = values.constFind(key);
         if (value == values.cend()) {
             return std::optional<QByteArray>{};
@@ -81,6 +85,7 @@ public:
     }
 
     QHash<QString, QByteArray> values;
+    QString failNextRead;
     bool available = true;
     bool failWrites = false;
     bool failRemovals = false;
@@ -988,6 +993,37 @@ TEST_CASE("T-Bank network failures do not read a closed TLS reply") {
     CHECK(controller.syncStatus().contains(QStringLiteral("банк закрыл соединение")));
     CHECK(controller.tbankConnected());
     CHECK(controller.accounts()->rowCount() == 0);
+}
+
+TEST_CASE("T-Bank credential read failure preserves its session and last balance") {
+    const TBankSettingsCleanup cleanup;
+    auto credentials = std::make_unique<MemoryCredentialBackend>();
+    auto* stored = credentials.get();
+    const auto sessionKey = QStringLiteral("tbank-retail-session");
+    stored->values.insert(sessionKey, QByteArrayLiteral("connected-session-123456789"));
+    auto network = std::make_unique<TBankNetworkFixture>();
+    auto* observed = network.get();
+    wealthtracker::app::AppController controller(std::move(credentials), std::move(network), nullptr);
+    REQUIRE(controller.synchronizeTBank());
+    REQUIRE(waitUntil([&] { return !controller.tbankSyncRunning(); }));
+    const auto timestamp = controller.netWorthUpdatedAt();
+    REQUIRE_FALSE(timestamp.isEmpty());
+    const auto reads = observed->readCalls;
+    stored->failNextRead = sessionKey;
+    CHECK_FALSE(controller.synchronizeTBank());
+    CHECK(controller.tbankConnected());
+    CHECK(controller.retailConnectionState(QStringLiteral("tbank-retail")).value("savedSession").toBool());
+    CHECK(controller.netWorth() == QStringLiteral("4 000 ₽"));
+    CHECK(controller.netWorthUpdatedAt() == timestamp);
+    CHECK(observed->readCalls == reads);
+    REQUIRE(controller.synchronizeTBank());
+    REQUIRE(waitUntil([&] { return !controller.tbankSyncRunning(); }));
+    CHECK(observed->readCalls > reads);
+
+    stored->values.remove(sessionKey);
+    CHECK_FALSE(controller.synchronizeTBank());
+    CHECK_FALSE(controller.tbankConnected());
+    CHECK_FALSE(controller.retailConnectionState(QStringLiteral("tbank-retail")).value("savedSession").toBool());
 }
 
 TEST_CASE("T-Bank authentication rejection preserves credentials without startup writes") {

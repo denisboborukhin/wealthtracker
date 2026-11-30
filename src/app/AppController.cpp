@@ -1200,7 +1200,7 @@ void AppController::initializeRefreshTimers() {
                 if (tbankAutoUpdate() && tbankConnected()
                     && !tbankSyncRunning()) {
                     if ((locked_ || tbankLoginActive() || !synchronizeTBank()) &&
-                        tbankAutoUpdate() && tbankConnected()) {
+                        tbankAutoUpdate() && tbankConnected() && !private_->tbank_auto_update_timer.isActive()) {
                         private_->next_tbank_auto_update_at = scheduleAutoUpdate(
                             private_->tbank_auto_update_timer, QDateTime::currentDateTimeUtc(), 10);
                         emit tbankConnectionChanged();
@@ -2943,9 +2943,17 @@ bool AppController::synchronizeTBank() {
     if (!credential || !*credential) {
         sync_status_ = credential ? QStringLiteral("Сессия Т-Банка не найдена")
                                   : credential.error();
-        private_->activity[QStringLiteral("tbank-retail")].connected = false;
-        private_->activity[QStringLiteral("tbank-retail")].savedSession = false;
-        private_->activity[QStringLiteral("tbank-retail")].pendingSessionValidation = false;
+        auto& activity = private_->activity[QStringLiteral("tbank-retail")];
+        activity.lastRead = ConnectionReadResult::Failed;
+        if (credential) {
+            activity.connected = false;
+            activity.savedSession = false;
+            activity.pendingSessionValidation = false;
+            refreshTBankAutoUpdateSchedule();
+        } else if (tbankAutoUpdate() && tbankConnected() && !private_->tbank_auto_update_timer.isActive()) {
+            private_->next_tbank_auto_update_at = scheduleAutoUpdate(
+                private_->tbank_auto_update_timer, QDateTime::currentDateTimeUtc(), 10);
+        }
         refreshBankConnections();
         tbank_login_status_ = sync_status_;
         emit syncStatusChanged();
