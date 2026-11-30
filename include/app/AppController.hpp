@@ -279,7 +279,7 @@ private:
     bool persistCashback(const QByteArray& data);
     void stopCryptoRefresh();
     void initializeBalanceHistory(const QString& path);
-    void recordBalanceHistory(const QString& connectorId);
+    std::optional<qint64> recordBalanceHistory(const QString& connectorId);
 
     AccountModel accounts_;
     TransactionModel transactions_;

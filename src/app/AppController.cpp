@@ -760,10 +760,15 @@ void AppController::persistBankCashback(const QString& bank, const bool remove) 
 
 void AppController::restoreSavedBalances() {
     QSettings settings;
+    const auto pluginId = private_->plugin.descriptor()
+        ? QStringLiteral("zen:") + private_->plugin.descriptor()->pluginId : QString{};
+    const auto pluginCapture = settings.value(QStringLiteral("zenPlugin/balanceCapture"));
     QMap<QString, const wealthtracker::storage::BalanceCapture*> latest;
     for (const auto& capture : private_->history.captures()) {
         const auto id = QString::fromStdString(capture.connection_id);
-        const bool connected = id == QStringLiteral("tbank-retail") ? private_->activity.value(id).savedSession
+        const bool connected = id == pluginId
+            ? !pluginCapture.isValid() || pluginCapture.toLongLong() == capture.id
+            : id == QStringLiteral("tbank-retail") ? private_->activity.value(id).savedSession
             : id == QStringLiteral("alfa-retail") ? alfaConnected()
             : id == QStringLiteral("vtb-retail") ? vtbConnected()
             : id == QStringLiteral("ozon-retail") ? ozonConnected()
@@ -784,22 +789,31 @@ void AppController::restoreSavedBalances() {
             batch.balances.push_back({id, observed, {balance.amount_minor, currency}});
         }
         private_->bank_batches.insert(it.key(), std::move(batch));
+        if (it.key() == pluginId)
+            private_->bank_institutions.insert(it.key(), QString::fromStdString(capture.institution));
         private_->history.observe(it.key(), observed);
     }
     if (!latest.isEmpty()) rebuildBankModels();
 }
 
-void AppController::recordBalanceHistory(const QString& connectorId) {
+std::optional<qint64> AppController::recordBalanceHistory(const QString& connectorId) {
     private_->history.observe(connectorId);
-    if (!private_->history.ready()) return;
+    if (!private_->history.ready()) return {};
     const auto batch = private_->bank_batches.constFind(connectorId);
-    if (batch == private_->bank_batches.cend()) return;
+    if (batch == private_->bank_batches.cend()) return {};
     const auto configuration = bankConfiguration(connectorId);
     auto institution = configuration ? configuration->institution : retailBankInstitution(connectorId);
     if (institution.isEmpty()) institution = private_->bank_institutions.value(connectorId);
-    if (private_->history.appendBank(connectorId, institution, *batch) && configuration)
-        QSettings{}.remove(QStringLiteral("balanceRestore/") + connectorId);
+    std::optional<qint64> capturedId;
+    if (private_->history.appendBank(connectorId, institution, *batch)) {
+        const auto& capture = private_->history.captures().back();
+        capturedId = capture.id;
+        private_->history.observe(connectorId, QDateTime::fromString(QString::fromStdString(capture.captured_at),
+                                                                    Qt::ISODateWithMs));
+        if (configuration) QSettings{}.remove(QStringLiteral("balanceRestore/") + connectorId);
+    }
     emit balanceHistoryChanged();
+    return capturedId;
 }
 
 QVariantList AppController::cryptoWallets() const { return private_->wallets.rows(); }
@@ -2574,15 +2588,21 @@ bool AppController::startZenPlugin(
                                           std::move(batch));
             private_->bank_institutions.insert(batchKey,
                                                displayName);
-            recordBalanceHistory(batchKey);
+            const auto captureId = recordBalanceHistory(batchKey);
             rebuildBankModels();
 
             QSettings settings;
+            const auto digest = private_->plugin.descriptor()->bundleDigest;
+            const auto captureKey = QStringLiteral("zenPlugin/balanceCapture");
+            if (captureId) {
+                settings.setValue(captureKey, *captureId);
+            } else if (settings.value(QStringLiteral("zenPlugin/bundleDigest")).toByteArray() != digest) {
+                settings.setValue(captureKey, 0);
+            }
             settings.setValue(
                 QStringLiteral("zenPlugin/bundlePath"),
                 private_->plugin.descriptor()->bundlePath);
-            settings.setValue(QStringLiteral("zenPlugin/bundleDigest"),
-                              private_->plugin.descriptor()->bundleDigest);
+            settings.setValue(QStringLiteral("zenPlugin/bundleDigest"), digest);
             settings.setValue(
                 QStringLiteral("zenPlugin/institution"),
                 displayName);

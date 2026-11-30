@@ -1659,3 +1659,46 @@ TEST_CASE("A different investment token cannot restore the previous account's ba
     CHECK(restored.accounts()->rowCount() == 2);
     CHECK(restored.netWorthUpdatedAt() == lastObservation);
 }
+
+TEST_CASE("Only the configured verified local plugin restores its saved balance") {
+    if (QStandardPaths::findExecutable(QStringLiteral("node")).isEmpty()) SKIP("Node.js is not installed");
+    const ZenSettingsCleanup cleanup;
+    QTemporaryDir directory;
+    REQUIRE(directory.isValid());
+    const auto path = directory.filePath(QStringLiteral("balances.db"));
+    const auto fixture = QStringLiteral(WEALTHTRACKER_SOURCE_DIR "/tests/fixtures/zen_plugin_fixture.cjs");
+    QHash<QString, QByteArray> saved;
+    QString observedAt;
+    {
+        auto credentials = std::make_unique<MemoryCredentialBackend>();
+        auto* observed = credentials.get();
+        wealthtracker::app::AppController controller(std::move(credentials),
+            std::make_unique<FailedInvestmentNetworkFixture>(), nullptr, path);
+        REQUIRE(controller.inspectZenPluginBundle(QUrl::fromLocalFile(fixture)));
+        REQUIRE(controller.startZenPlugin(QStringLiteral("Fixture Bank"),
+            {{"login", "fixture"}, {"password", "fixture-password"}, {"startDate", "2026-07-01T00:00:00.000Z"}}));
+        REQUIRE(waitUntil([&] { return !controller.zenPluginPrompt().isEmpty(); }));
+        REQUIRE(controller.answerZenPluginPrompt(QStringLiteral("123456")));
+        REQUIRE(waitUntil([&] { return !controller.zenPluginRunning(); }));
+        REQUIRE(controller.accounts()->rowCount() == 1);
+        observedAt = controller.netWorthUpdatedAt();
+        REQUIRE_FALSE(observedAt.isEmpty());
+        saved = observed->values;
+    }
+    {
+        auto credentials = std::make_unique<MemoryCredentialBackend>();
+        credentials->values = saved;
+        wealthtracker::app::AppController restored(std::move(credentials),
+            std::make_unique<FailedInvestmentNetworkFixture>(), nullptr, path);
+        CHECK(restored.accounts()->rowCount() == 1);
+        CHECK(restored.netWorthUpdatedAt() == observedAt);
+        CHECK(restored.netWorth().contains(QStringLiteral("234,56")));
+        restored.removeZenPlugin();
+    }
+    auto credentials = std::make_unique<MemoryCredentialBackend>();
+    credentials->values = saved;
+    wealthtracker::app::AppController removed(std::move(credentials),
+        std::make_unique<FailedInvestmentNetworkFixture>(), nullptr, path);
+    CHECK(removed.accounts()->rowCount() == 0);
+    CHECK(removed.balanceHistoryChart({}, QStringLiteral("RUB")).value("lastValue") == QStringLiteral("1234.56 RUB"));
+}
