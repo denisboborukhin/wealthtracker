@@ -32,7 +32,7 @@ endif()
 
 find_package(Boost REQUIRED)
 find_package(
-    Qt6 6.11 REQUIRED
+    Qt6 6.12.1 REQUIRED
     COMPONENTS Core Gui Qml Quick QuickControls2 Network WebView
 )
 find_package(sqlcipher REQUIRED CONFIG)
@@ -42,7 +42,7 @@ if(ANDROID)
     include(android/cmake/TLS.cmake)
 endif()
 
-qt_standard_project_setup(REQUIRES 6.11)
+qt_standard_project_setup(REQUIRES 6.12.1)
 
 add_library(core STATIC)
 target_sources(
@@ -108,8 +108,6 @@ if(APPLE)
 elseif(ANDROID)
     target_sources(platform PRIVATE src/platform/android_credential_store.cpp)
     target_link_libraries(platform PRIVATE Qt6::Core)
-elseif(WIN32)
-    target_link_libraries(platform PRIVATE Advapi32)
 endif()
 enable_strict_warnings(platform)
 enable_sanitizers(platform)
@@ -315,7 +313,7 @@ if(BUILD_TESTING)
     enable_sanitizers(app_tests)
     catch_discover_tests(app_tests)
 
-    find_package(Qt6 6.11 REQUIRED COMPONENTS QuickTest)
+    find_package(Qt6 6.12.1 REQUIRED COMPONENTS QuickTest)
     qt_add_executable(qml_tests tests/ui/main.cpp)
     target_link_libraries(qml_tests PRIVATE ui_plugin Qt6::QuickTest Qt6::QuickControls2)
     add_test(NAME connection_pages_ui
@@ -360,9 +358,6 @@ if(APPLE)
         )
         install(FILES "${tls_runtime}" DESTINATION "WealthTracker.app/Contents/Frameworks")
     endforeach()
-elseif(WIN32)
-    install(DIRECTORY ${openssl_BIN_DIRS_${dependency_configuration}}/
-        DESTINATION "${CMAKE_INSTALL_BINDIR}" FILES_MATCHING PATTERN "*.dll")
 endif()
 install(
     FILES LICENSE THIRD_PARTY_NOTICES.md conan.lock
@@ -394,9 +389,6 @@ set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE")
 set(CPACK_PACKAGE_INSTALL_DIRECTORY "WealthTracker")
 if(APPLE)
     set(CPACK_GENERATOR "DragNDrop")
-elseif(WIN32)
-    set(CPACK_GENERATOR "WIX")
-    set(CPACK_WIX_UPGRADE_GUID "9E98C80E-F69B-45BD-A7D1-544293BEB3FA")
 else()
     set(CPACK_GENERATOR "TGZ")
 endif()

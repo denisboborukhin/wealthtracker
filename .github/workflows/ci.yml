@@ -16,11 +16,17 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
+
+      - name: Validate release version before packaging
+        env:
+          WT_VERSION_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: python scripts/check_release_version.py --base "$WT_VERSION_BASE"
 
       - name: Bootstrap macOS toolchain and verified Qt
         id: bootstrap
@@ -124,8 +130,8 @@ jobs:
       - name: Validate Conan recipe
         run: conan inspect .
 
-      - name: Verify task files are ignored
-        run: git check-ignore tasks/todo.md tasks/lessons.md
+      - name: Verify protected paths are ignored
+        run: sh scripts/check_ignored_paths.sh
 
       - name: Validate script syntax
         run: |
@@ -133,7 +139,7 @@ jobs:
             sh -n "$script" || exit
           done
           node --check scripts/zen_plugin_host.mjs
-          python -c "compile(open('scripts/install_qt_macos.py', encoding='utf-8').read(), 'scripts/install_qt_macos.py', 'exec')"
+          python -c "compile(open('scripts/install_qt_desktop.py', encoding='utf-8').read(), 'scripts/install_qt_desktop.py', 'exec')"
           python -m unittest discover -s tests/scripts -v
 
       - name: Scan fetched Git history for secrets
@@ -166,29 +172,9 @@ jobs:
         id: version
         env:
           WT_PREVIOUS_COMMIT: ${{ github.event.before }}
-        run: |
-          python3 - <<'PY' >> "$GITHUB_OUTPUT"
-          import json
-          import os
-          from pathlib import Path
-          import re
-          import subprocess
-
-          def version_parts(value):
-              if not isinstance(value, str) or not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", value):
-                  raise SystemExit("Expected a three-part numeric version in version.json")
-              return tuple(map(int, value.split(".")))
-
-          before = os.environ["WT_PREVIOUS_COMMIT"]
-          if before == "0" * 40:
-              raise SystemExit(0)
-          previous = json.loads(subprocess.check_output(["git", "show", f"{before}:version.json"]))
-          current = json.loads(Path("version.json").read_text(encoding="utf-8"))
-          if version_parts(current["product"]) > version_parts(previous["product"]):
-              version_parts(current["androidName"])
-              print(f"tag=v{current['product']}")
-              print(f"android_name={current['androidName']}")
-          PY
+        run: >-
+          python3 scripts/check_release_version.py --base "$WT_PREVIOUS_COMMIT"
+          --draft-outputs >> "$GITHUB_OUTPUT"
 
       - name: Download macOS preview
         if: steps.version.outputs.tag != ''

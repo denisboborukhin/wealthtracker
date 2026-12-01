@@ -44,7 +44,6 @@ compile_commands.json
 # Packages
 *.dmg
 *.pkg
-*.msi
 *.app/
 *.apk
 *.aab

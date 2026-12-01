@@ -156,7 +156,7 @@ class TBankLoginCoordinator final : public QObject {
 
     void cancel() { stop(true, true); }
 
-    void disconnectBank() {
+    void disconnectBank([[maybe_unused]] std::function<void(bool)> completed = {}) {
 #ifdef Q_OS_MACOS
         clearing_browser_data_ = true;
         const QPointer<TBankLoginCoordinator> guard(this);
@@ -166,10 +166,9 @@ class TBankLoginCoordinator final : public QObject {
 #elif defined(Q_OS_ANDROID)
         clearing_browser_data_ = true;
         const QPointer<TBankLoginCoordinator> guard(this);
-        clearAndroidBankData(web_view_.get(), {QStringLiteral("tbank.ru"), QStringLiteral("tinkoff.ru")}, [guard](bool success) {
-            if (!guard) return;
-            guard->clearing_browser_data_ = !success;
-            if (!success) guard->reportStatus(QStringLiteral("Не удалось удалить данные банка. Новый вход заблокирован."));
+        clearAndroidBankData(web_view_.get(), {QStringLiteral("tbank.ru"), QStringLiteral("tinkoff.ru")}, [guard, completed = std::move(completed)](bool success) {
+            if (guard) guard->clearing_browser_data_ = !success;
+            if (completed) completed(success);
         });
         stop(true, true);
 #else

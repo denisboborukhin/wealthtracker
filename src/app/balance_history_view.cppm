@@ -281,7 +281,8 @@ struct BalanceHistoryFilter {
     }
     samples = std::move(visible);
     if (samples.empty()) return result;
-    const bool openingUnknown = filter.from.isValid() && samples.front().time > rangeStart;
+    const auto opening = samples.front();
+    const bool openingUnknown = filter.from.isValid() && opening.time > rangeStart;
     if (daily) {
         const auto firstDay = QDateTime::fromMSecsSinceEpoch(samples.front().time).date();
         if (firstDay > finalDay) return result;
@@ -425,22 +426,22 @@ struct BalanceHistoryFilter {
         static_cast<int>(std::count_if(samples.begin(), samples.end(),
             [](const Sample& sample) { return !sample.baseline; }));
     result[QStringLiteral("accountCount")] = samples.back().accountCount;
-    result[QStringLiteral("openingValue")] = amountLabel(samples.front().amount, currency);
-    result[QStringLiteral("openingObservedAt")] = QDateTime::fromMSecsSinceEpoch(samples.front().observedTime)
+    result[QStringLiteral("openingValue")] = amountLabel(opening.amount, currency);
+    result[QStringLiteral("openingObservedAt")] = QDateTime::fromMSecsSinceEpoch(opening.observedTime)
         .toString(QStringLiteral("dd.MM.yyyy HH:mm:ss"));
-    result[QStringLiteral("baselineCarried")] = samples.front().baseline;
+    result[QStringLiteral("baselineCarried")] = opening.baseline;
     result[QStringLiteral("openingUnknown")] = openingUnknown;
     result[QStringLiteral("lastObservedAt")] = QDateTime::fromMSecsSinceEpoch(samples.back().observedTime)
         .toString(QStringLiteral("dd.MM.yyyy HH:mm:ss"));
     const auto change = core::Decimal::from_integer(samples.back().amount).subtract(
-        core::Decimal::from_integer(samples.front().amount));
+        core::Decimal::from_integer(opening.amount));
     if (change) {
         const auto amount = change->divide(core::Decimal::from_integer(100), 2);
         if (amount) result[QStringLiteral("changeValue")] = QString::fromStdString(amount->to_string()) + " " + currency;
-        if (samples.front().amount > 0) {
+        if (opening.amount > 0) {
             const auto percentage = change->multiply(core::Decimal::from_integer(100));
             if (percentage) {
-                const auto ratio = percentage->divide(core::Decimal::from_integer(samples.front().amount), 2);
+                const auto ratio = percentage->divide(core::Decimal::from_integer(opening.amount), 2);
                 if (ratio) result[QStringLiteral("changePercent")] = QString::fromStdString(ratio->to_string()) + " %";
             }
         }

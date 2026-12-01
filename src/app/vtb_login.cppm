@@ -136,7 +136,7 @@ public:
 
     void cancel() { stop(true, !persistentBankBrowserSessions && mode_ == Mode::Login); }
 
-    void disconnectBank() {
+    void disconnectBank([[maybe_unused]] std::function<void(bool)> completed = {}) {
 #ifdef Q_OS_MACOS
         clearing_browser_data_ = true;
         const QPointer<VtbLoginCoordinator> guard(this);
@@ -147,10 +147,9 @@ public:
 #elif defined(Q_OS_ANDROID)
         clearing_browser_data_ = true;
         const QPointer<VtbLoginCoordinator> guard(this);
-        clearAndroidBankData(web_view_.get(), {QStringLiteral("vtb.ru")}, [guard](bool success) {
-            if (!guard) return;
-            guard->clearing_browser_data_ = !success;
-            if (!success) guard->reportStatus(QStringLiteral("Не удалось удалить данные банка. Новый вход заблокирован."));
+        clearAndroidBankData(web_view_.get(), {QStringLiteral("vtb.ru")}, [guard, completed = std::move(completed)](bool success) {
+            if (guard) guard->clearing_browser_data_ = !success;
+            if (completed) completed(success);
         });
         stop(true, false);
 #else

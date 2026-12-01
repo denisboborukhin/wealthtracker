@@ -124,7 +124,7 @@ On macOS the credential factory wraps the system store in a single-item vault.
 It reads `credential-vault-v1` once, caches values in `SecureBuffer`, and preserves
 legacy bytes before deleting old entries. Explicit deletion persists a tombstone
 before cleanup. Startup holds an application-instance lock for the cached
-bundle's lifetime; Windows retains separate Credential Manager entries.
+bundle's lifetime.
 
 [BalanceHistoryRepository](../src/storage/balance_history.cppm) stores each
 complete connection capture atomically, including an empty account set. Account

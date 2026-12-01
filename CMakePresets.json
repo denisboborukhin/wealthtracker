@@ -27,7 +27,7 @@
       "toolchainFile": "${sourceDir}/build/macos-debug/generators/conan_toolchain.cmake",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
-        "CMAKE_PREFIX_PATH": "${sourceDir}/build/qt/6.11.1/macos"
+        "CMAKE_PREFIX_PATH": "${sourceDir}/build/qt/6.12.1/macos"
       }
     },
     {
@@ -38,29 +38,7 @@
       "toolchainFile": "${sourceDir}/build/macos-release/generators/conan_toolchain.cmake",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
-        "CMAKE_PREFIX_PATH": "${sourceDir}/build/qt/6.11.1/macos"
-      }
-    },
-    {
-      "name": "windows-debug",
-      "inherits": "base",
-      "displayName": "Windows Debug",
-      "binaryDir": "${sourceDir}/build/windows-debug",
-      "toolchainFile": "${sourceDir}/build/windows-debug/generators/conan_toolchain.cmake",
-      "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Debug",
-        "CMAKE_PREFIX_PATH": "${sourceDir}/build/qt/6.11.1/msvc2022_64"
-      }
-    },
-    {
-      "name": "windows-release",
-      "inherits": "base",
-      "displayName": "Windows Release",
-      "binaryDir": "${sourceDir}/build/windows-release",
-      "toolchainFile": "${sourceDir}/build/windows-release/generators/conan_toolchain.cmake",
-      "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release",
-        "CMAKE_PREFIX_PATH": "${sourceDir}/build/qt/6.11.1/msvc2022_64"
+        "CMAKE_PREFIX_PATH": "${sourceDir}/build/qt/6.12.1/macos"
       }
     }
   ],
@@ -73,16 +51,6 @@
     {
       "name": "macos-release",
       "configurePreset": "macos-release",
-      "jobs": 4
-    },
-    {
-      "name": "windows-debug",
-      "configurePreset": "windows-debug",
-      "jobs": 4
-    },
-    {
-      "name": "windows-release",
-      "configurePreset": "windows-release",
       "jobs": 4
     }
   ],
@@ -97,20 +65,6 @@
     {
       "name": "macos-release",
       "configurePreset": "macos-release",
-      "output": {
-        "outputOnFailure": true
-      }
-    },
-    {
-      "name": "windows-debug",
-      "configurePreset": "windows-debug",
-      "output": {
-        "outputOnFailure": true
-      }
-    },
-    {
-      "name": "windows-release",
-      "configurePreset": "windows-release",
       "output": {
         "outputOnFailure": true
       }

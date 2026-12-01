@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Install the pinned macOS Qt SDK without an online checksum service."""
 
+import argparse
 import hashlib
 import json
 from pathlib import Path
@@ -66,10 +67,12 @@ def download_archive(relative_path, expected_hash, cache, mirrors):
 
 
 def main():
-    if len(sys.argv) != 3:
-        raise ValueError("usage: install_qt_macos.py <https-mirror> <output-directory>")
-    mirror = https_url(sys.argv[1]).rstrip("/") + "/"
-    output = Path(sys.argv[2]).resolve()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("mirror")
+    parser.add_argument("output_directory", type=Path)
+    args = parser.parse_args()
+    mirror = https_url(args.mirror).rstrip("/") + "/"
+    output = args.output_directory.resolve()
     manifest = json.loads(Path(__file__).with_name("qt-macos-sha256.json").read_text())
     mirrors = list(dict.fromkeys([mirror, FALLBACK_MIRROR]))
     cache = output.parent / "qt-downloads"
@@ -90,7 +93,7 @@ def main():
             source.extractall(path=sdk)
     # Reuse relocation from the pinned aqtinstall version, as its CLI does.
     Updater.update(TargetConfig(manifest["version"], "desktop", "clang_64", "mac"), output, None)
-    print("Verified Qt SDK installed under " + str(output / manifest["version"] / "macos"))
+    print("Verified Qt SDK installed under " + str(sdk))
 
 
 if __name__ == "__main__":

@@ -150,9 +150,9 @@ Boris Cherny (creator of Claude Code) keeps his team's file around 100 lines. Un
 
 ### Stack
 - Language: C++23 with named modules.
-- Frameworks: Qt 6.11 (Qt Quick/QML, Network, WebView), CMake 3.30+, Ninja; SQLCipher, shared OpenSSL, libsodium, and Boost.
-- Dependencies: Conan 2; `scripts/bootstrap.*` installs the pinned build tools and Qt SDK under `build/`.
-- Runtime: native macOS and Windows desktop apps. Linux can build libraries but has no supported credential backend for live connections.
+- Frameworks: Qt 6.12.1 (Qt Quick/QML, Network, WebView), CMake 3.30+, Ninja; SQLCipher, shared OpenSSL, libsodium, and Boost.
+- Dependencies: Conan 2; `scripts/bootstrap.sh` installs the pinned build tools and Qt SDK under `build/`.
+- Supported runtimes: macOS arm64 and Android ARM64. Linux can build libraries but has no supported credential backend for live connections.
 
 ### Commands
 - Bootstrap (macOS): `./scripts/bootstrap.sh && . build/tooling/bin/activate`
@@ -164,7 +164,7 @@ Boris Cherny (creator of Claude Code) keeps his team's file around 100 lines. Un
 - Run locally: `./build/macos-debug/WealthTracker.app/Contents/MacOS/WealthTracker`
 
 Prefer single-file or single-test runs during iteration. Full suites are for the final verification pass.
-Keep `build/tooling` activated while Conan builds dependencies. Use the equivalent `windows-debug` preset, Windows profile, and `scripts/bootstrap.ps1` on Windows.
+Keep `build/tooling` activated while Conan builds dependencies.
 
 ### Layout
 - Source: `src/{core,storage,platform,connectors,app}`, Qt `moc` boundary headers in `include/app`, and QML in `ui/qml`.
