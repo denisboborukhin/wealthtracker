@@ -89,7 +89,7 @@ TEST_CASE("VTB is an available embedded retail connection") {
     CHECK_FALSE(controller.connectionMessage().contains(QStringLiteral("три фиксированных")));
 
     QFile coordinator(QStringLiteral(
-        WEALTHTRACKER_SOURCE_DIR "/src/app/vtb_login.cppm"));
+        WEALTHTRACKER_SOURCE_DIR "/src/app/banks/vtb/vtb_login.cppm"));
     REQUIRE(coordinator.open(QIODevice::ReadOnly));
     const auto coordinatorSource = coordinator.readAll();
     CHECK(coordinatorSource.contains(QByteArrayLiteral("persistentBankBrowserSessions")));

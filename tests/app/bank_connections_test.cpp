@@ -424,7 +424,7 @@ TEST_CASE("T-Bank login UI embeds a coordinator-owned native WebView") {
     CHECK_FALSE(source.contains(QByteArrayLiteral("WebEngineProfile")));
 
     QFile coordinatorSource(QStringLiteral(
-        WEALTHTRACKER_SOURCE_DIR "/src/app/tbank_login.cppm"));
+        WEALTHTRACKER_SOURCE_DIR "/src/app/banks/tbank/tbank_login.cppm"));
     REQUIRE(coordinatorSource.open(QIODevice::ReadOnly));
     const auto coordinator = coordinatorSource.readAll();
     CHECK(coordinator.contains(QByteArrayLiteral("tbank_authorization_request")));
@@ -622,7 +622,7 @@ TEST_CASE("Alfa projection reports pending account access without claiming login
     REQUIRE_FALSE(unknown);
 
     QFile coordinator(QStringLiteral(
-        WEALTHTRACKER_SOURCE_DIR "/src/app/alfa_login.cppm"));
+        WEALTHTRACKER_SOURCE_DIR "/src/app/banks/alfa/alfa_login.cppm"));
     REQUIRE(coordinator.open(QIODevice::ReadOnly));
     const auto coordinatorSource = coordinator.readAll();
     CHECK(coordinatorSource.contains(QByteArrayLiteral(
