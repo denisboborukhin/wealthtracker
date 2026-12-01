@@ -69,7 +69,7 @@ restart restoration, and chart composition. Public-address endpoint probes
 succeeded without credentials. Those probes do not guarantee future provider
 availability or verify a particular user's complete portfolio.
 
-Sources: [coordinator](../src/app/crypto_wallet.cppm),
+Sources: [coordinator](../src/app/wallets/crypto_wallet.cppm),
 [controller](../src/app/AppController.cpp),
-[history projection](../src/app/balance_history_view.cppm),
+[history projection](../src/app/history/balance_history_view.cppm),
 [tests](../tests/app/crypto_wallet_test.cpp).

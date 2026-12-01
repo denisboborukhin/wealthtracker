@@ -11,7 +11,12 @@ platform ABI, and third-party C API boundaries.
 | `src/storage` | SQLCipher connections, migrations, and repositories |
 | `src/platform` | Secure buffers, key wrapping, and OS credential storage |
 | `src/connectors` | Bank clients, network policy, normalization, and deduplication |
-| `src/app` | Controller, synchronization, Ethereum wallet valuation, history projection, reporting, WebViews, plugin runner, and Qt models |
+| `src/app` | Application entry point and QML-facing controller |
+| `src/app/banks` | Shared bank synchronization and cashback state, with bank-specific login, browser readers, cashback readers, and T-Invest synchronization in provider folders |
+| `src/app/connections` | Connection restoration, state, and scheduling policies |
+| `src/app/finance`, `src/app/history` | Qt models, financial projections, reporting, and balance-history access |
+| `src/app/plugins`, `src/app/wallets` | Plugin execution and EVM wallet synchronization |
+| `src/app/webview` | Native browser sessions and JavaScript callback handling |
 | `include/app` | Qt `moc` boundary headers |
 | `ui/qml` | Pages and reusable UI components |
 | `tests` | Catch2 tests and synthetic fixtures |
@@ -57,14 +62,14 @@ deadline and also preserves an unresolved authentication page. Opening either
 bank reuses the retained page. Native view cleanup is deferred out of loading and
 JavaScript callbacks.
 
-Sources: [bank coordinator](../src/app/bank_sync.cppm),
-[investment coordinator](../src/app/investment_sync.cppm),
-[plugin runner](../src/app/zen_plugin_runner.cppm).
+Sources: [bank coordinator](../src/app/banks/bank_sync.cppm),
+[investment coordinator](../src/app/banks/tbank/investment_sync.cppm),
+[plugin runner](../src/app/plugins/zen_plugin_runner.cppm).
 
 Public EVM wallets have a separate serial refresh queue and a six-hour timer.
 Saved wallets refresh at startup, on manual refresh, and after adding an address.
 No provider registration or API key is required. Demo mode and the privacy screen
-block refreshes. [CryptoWalletSync](../src/app/crypto_wallet.cppm) reads Rabby's
+block refreshes. [CryptoWalletSync](../src/app/wallets/crypto_wallet.cppm) reads Rabby's
 chain catalog and used-chain list, then explicitly fetches every used chain's
 native and ERC-20 holdings. Whole-array token responses are bounded; any failed
 chain rejects the combined refresh and preserves the previous snapshot.
@@ -78,15 +83,15 @@ provider coverage and availability limits.
 
 ## Reporting and local state
 
-The [cashback book](../src/app/cashback.cppm) validates manual bank/month/category
+The [cashback book](../src/app/banks/cashback/cashback.cppm) validates manual bank/month/category
 selections and stores percentages as integer basis points. The controller saves
 its bounded versioned JSON in `cashback/categories` application settings, not
 the balance-history database. It exposes only this month and next month and
 notifies the cashback view from the existing retail connection signals.
-[CashbackSync](../src/app/cashback_sync.cppm) runs the verified VTB read after
+[CashbackSync](../src/app/banks/cashback/cashback_sync.cppm) runs the verified VTB read after
 successful balance publication. Its independent deadline, page-owned abort
 signal, and per-request ID prevent failures or late callbacks from replacing
-a prior result or a newer request. [TBankCashbackSync](../src/app/tbank_cashback.cppm)
+a prior result or a newer request. [TBankCashbackSync](../src/app/banks/tbank/tbank_cashback.cppm)
 reuses validated account loyalty IDs and makes the bank frontend's exact bonuses
 read through the existing native session. Each automatic month has explicit
 coverage, selection state, and an observation timestamp. Partial refreshes
@@ -94,7 +99,7 @@ replace only covered months; never-fetched months use manual fallbacks.
 Automatic snapshots persist in the encrypted balance-history store (schema v4),
 while manual selections retain their original settings format.
 
-[Alfa cashback](../src/app/alfa_cashback.cppm) loads the bank-owned loyalty
+[Alfa cashback](../src/app/banks/alfa/alfa_cashback.cppm) loads the bank-owned loyalty
 reader module without mounting its UI. It discovers monthly baskets through
 the existing account/program GET methods and uses the confirmed category
 sections. Each wrapper's declared GET and service path are checked before
@@ -102,11 +107,11 @@ invocation; its authentication headers remain in the page. The shared
 `CashbackSync` coordinator handles Alfa and VTB origin checks, cancellation,
 timeouts, and normalized month projections.
 
-[Reporting](../src/app/reporting.cppm) filters operations by an inclusive date
+[Reporting](../src/app/finance/reporting.cppm) filters operations by an inclusive date
 range, initially the latest month through today. Current balances and portfolio
 values are independent of that range. Aggregate totals use RUB.
 
-[Financial projection](../src/app/finance_projection.cppm) keeps transactions
+[Financial projection](../src/app/finance/finance_projection.cppm) keeps transactions
 explicitly marked as own-account transfers visible in the operations list and
 excludes them from cash-flow and category totals.
 
@@ -137,7 +142,7 @@ migrations. Captures survive restart and disconnect; removing a wallet deletes
 its tracking configuration but retains its captures. Failed refreshes and demo
 data do not add observations.
 
-The [history projection](../src/app/balance_history_view.cppm) plots individual
+The [history projection](../src/app/history/balance_history_view.cppm) plots individual
 accounts or totals in one currency at a time without FX conversion. A total
 combines each connection's latest known account set at that observation time;
 an empty or changed capture replaces that connection's previous set. Banks

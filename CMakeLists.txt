@@ -147,46 +147,46 @@ target_sources(
         FILE_SET CXX_MODULES
         TYPE CXX_MODULES
         FILES
-            src/app/reporting.cppm
-            src/app/wallet_service.cppm
-            src/app/finance_projection.cppm
-            src/app/crypto_wallet.cppm
-            src/app/cashback.cppm
-            src/app/connection_state.cppm
-            src/app/connection_restore.cppm
-            src/app/cashback_state.cppm
-            src/app/cashback_sync.cppm
-            src/app/alfa_cashback.cppm
-            src/app/tbank_cashback.cppm
-            src/app/history_store.cppm
-            src/app/balance_history_view.cppm
-            src/app/bank_sync.cppm
-            src/app/investment_sync.cppm
-            src/app/plugin_service.cppm
-            src/app/zen_plugin_runner.cppm
-            src/app/tbank_auth.cppm
-            src/app/tbank_browser.cppm
-            src/app/tbank_login.cppm
-            src/app/alfa_browser.cppm
-            src/app/alfa_login.cppm
-            src/app/vtb_browser.cppm
-            src/app/vtb_login.cppm
-            src/app/ozon_browser.cppm
-            src/app/ozon_cashback.cppm
-            src/app/ozon_login.cppm
+            src/app/banks/alfa/alfa_browser.cppm
+            src/app/banks/alfa/alfa_cashback.cppm
+            src/app/banks/alfa/alfa_login.cppm
+            src/app/banks/bank_sync.cppm
+            src/app/banks/cashback/cashback.cppm
+            src/app/banks/cashback/cashback_state.cppm
+            src/app/banks/cashback/cashback_sync.cppm
+            src/app/banks/ozon/ozon_browser.cppm
+            src/app/banks/ozon/ozon_cashback.cppm
+            src/app/banks/ozon/ozon_login.cppm
+            src/app/banks/tbank/investment_sync.cppm
+            src/app/banks/tbank/tbank_auth.cppm
+            src/app/banks/tbank/tbank_browser.cppm
+            src/app/banks/tbank/tbank_cashback.cppm
+            src/app/banks/tbank/tbank_login.cppm
+            src/app/banks/vtb/vtb_browser.cppm
+            src/app/banks/vtb/vtb_login.cppm
+            src/app/connections/connection_restore.cppm
+            src/app/connections/connection_state.cppm
+            src/app/finance/finance_projection.cppm
+            src/app/finance/reporting.cppm
+            src/app/history/balance_history_view.cppm
+            src/app/history/history_store.cppm
+            src/app/plugins/plugin_service.cppm
+            src/app/plugins/zen_plugin_runner.cppm
+            src/app/wallets/crypto_wallet.cppm
+            src/app/wallets/wallet_service.cppm
     PRIVATE
         include/app/AppController.hpp
         include/app/FinanceModels.hpp
         src/app/AppController.cpp
-        src/app/FinanceModels.cpp
-        src/app/BrowserJavaScript.cpp
+        src/app/finance/FinanceModels.cpp
+        src/app/webview/BrowserJavaScript.cpp
 )
 if(ANDROID)
-    target_sources(app PRIVATE src/app/BrowserSessionAndroid.cpp)
+    target_sources(app PRIVATE src/app/webview/BrowserSessionAndroid.cpp)
 endif()
 if(APPLE)
     enable_language(OBJCXX)
-    target_sources(app PRIVATE src/app/BrowserSession.mm)
+    target_sources(app PRIVATE src/app/webview/BrowserSession.mm)
     target_link_libraries(app PRIVATE "-framework WebKit")
 endif()
 target_include_directories(app PUBLIC include)

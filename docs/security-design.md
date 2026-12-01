@@ -160,8 +160,8 @@ skip malformed rows with warnings. Repeated operations with conflicting data
 fail synchronization.
 
 Sources: [host policy](../src/connectors/network_policy.cpp),
-[bank coordinator](../src/app/bank_sync.cppm),
-[investment coordinator](../src/app/investment_sync.cppm),
+[bank coordinator](../src/app/banks/bank_sync.cppm),
+[investment coordinator](../src/app/banks/tbank/investment_sync.cppm),
 [account validator](../src/connectors/retail_accounts.cpp),
 [startup](../src/app/main.cpp).
 
@@ -182,7 +182,7 @@ and suspicious assets are visibly excluded from the subtotal. A missing USDT
 quote or failed chain rejects the refresh; previously saved values remain.
 The app does not request wallet private keys/seed phrases or submit transactions.
 
-Source: [EVM wallet coordinator and parser](../src/app/crypto_wallet.cppm).
+Source: [EVM wallet coordinator and parser](../src/app/wallets/crypto_wallet.cppm).
 Provider route contract: [Rabby portfolio helper](https://github.com/RabbyHub/Rabby/blob/master/src/ui/utils/portfolio/tokenUtils.ts).
 
 ## Browser adapters
@@ -252,11 +252,11 @@ Frontend availability, pending requests and API-session discovery do not prove
 authentication. Alfa and VTB report success only after validated financial data;
 interactive login is not stopped by the shorter dashboard-loading deadline.
 
-Sources: [T-Bank login](../src/app/tbank_login.cppm),
-[Alfa adapter](../src/app/alfa_browser.cppm),
-[Alfa login](../src/app/alfa_login.cppm),
-[VTB adapter](../src/app/vtb_browser.cppm),
-[VTB login](../src/app/vtb_login.cppm).
+Sources: [T-Bank login](../src/app/banks/tbank/tbank_login.cppm),
+[Alfa adapter](../src/app/banks/alfa/alfa_browser.cppm),
+[Alfa login](../src/app/banks/alfa/alfa_login.cppm),
+[VTB adapter](../src/app/banks/vtb/vtb_browser.cppm),
+[VTB login](../src/app/banks/vtb/vtb_login.cppm).
 
 ## External plugins
 
@@ -273,4 +273,4 @@ Approval and saved state are tied to the bundle's SHA-256 digest. Inspect and
 select an updated bundle again before running it. Existing configurations
 without a digest also require selection again.
 
-Source: [plugin runner](../src/app/zen_plugin_runner.cppm).
+Source: [plugin runner](../src/app/plugins/zen_plugin_runner.cppm).
