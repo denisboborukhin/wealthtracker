@@ -11,8 +11,8 @@ ANDROID_HOME=$ANDROID_SDK_ROOT
 ANDROID_USER_HOME=${ANDROID_USER_HOME:-"${project_dir}/android/.local/user"}
 GRADLE_USER_HOME=${GRADLE_USER_HOME:-"${project_dir}/build/android-tools/gradle"}
 export JAVA_HOME ANDROID_SDK_ROOT ANDROID_HOME ANDROID_NDK_ROOT ANDROID_USER_HOME GRADLE_USER_HOME
-qt_android="${project_dir}/build/qt/6.11.1/android_arm64_v8a"
-qt_host="${project_dir}/build/qt/6.11.1/macos"
+qt_android="${project_dir}/build/qt/6.12.1/android_arm64_v8a"
+qt_host="${project_dir}/build/qt/6.12.1/macos"
 if [ ! -f "${qt_android}/lib/cmake/Qt6/Qt6Config.cmake" ] ||
    [ ! -x "${ANDROID_NDK_ROOT}/toolchains/llvm/prebuilt/darwin-x86_64/bin/clang-scan-deps" ] ||
    [ ! -f "${ANDROID_SDK_ROOT}/platforms/android-36/android.jar" ] ||

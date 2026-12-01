@@ -27,7 +27,7 @@
       "toolchainFile": "${sourceDir}/build/macos-debug/generators/conan_toolchain.cmake",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
-        "CMAKE_PREFIX_PATH": "${sourceDir}/build/qt/6.11.1/macos"
+        "CMAKE_PREFIX_PATH": "${sourceDir}/build/qt/6.12.1/macos"
       }
     },
     {
@@ -38,7 +38,7 @@
       "toolchainFile": "${sourceDir}/build/macos-release/generators/conan_toolchain.cmake",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
-        "CMAKE_PREFIX_PATH": "${sourceDir}/build/qt/6.11.1/macos"
+        "CMAKE_PREFIX_PATH": "${sourceDir}/build/qt/6.12.1/macos"
       }
     },
     {
@@ -49,7 +49,7 @@
       "toolchainFile": "${sourceDir}/build/windows-debug/generators/conan_toolchain.cmake",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
-        "CMAKE_PREFIX_PATH": "${sourceDir}/build/qt/6.11.1/msvc2022_64"
+        "CMAKE_PREFIX_PATH": "${sourceDir}/build/qt/6.12.1/msvc2022_64"
       }
     },
     {
@@ -60,7 +60,7 @@
       "toolchainFile": "${sourceDir}/build/windows-release/generators/conan_toolchain.cmake",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
-        "CMAKE_PREFIX_PATH": "${sourceDir}/build/qt/6.11.1/msvc2022_64"
+        "CMAKE_PREFIX_PATH": "${sourceDir}/build/qt/6.12.1/msvc2022_64"
       }
     }
   ],

@@ -23,7 +23,7 @@ class ConfigureTests(unittest.TestCase):
         self.arguments = self.root / "cmake-args"
         self.environment = dict(os.environ, WEALTHTRACKER_LLVM_ROOT=str(self.tools.parent),
                                 WT_TEST_CMAKE_ARGS=str(self.arguments))
-        self.qt = self.root / "build/qt/6.11.1/macos/lib/cmake"
+        self.qt = self.root / "build/qt/6.12.1/macos/lib/cmake"
 
     def executable(self, path, body):
         path.write_text("#!/bin/sh\n" + body + "\n")

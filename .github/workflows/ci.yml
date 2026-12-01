@@ -139,7 +139,7 @@ jobs:
             sh -n "$script" || exit
           done
           node --check scripts/zen_plugin_host.mjs
-          python -c "compile(open('scripts/install_qt_macos.py', encoding='utf-8').read(), 'scripts/install_qt_macos.py', 'exec')"
+          python -c "compile(open('scripts/install_qt_desktop.py', encoding='utf-8').read(), 'scripts/install_qt_desktop.py', 'exec')"
           python -m unittest discover -s tests/scripts -v
 
       - name: Scan fetched Git history for secrets

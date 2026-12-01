@@ -7,8 +7,8 @@ import unittest
 from unittest.mock import MagicMock, Mock, patch
 
 
-script = Path(__file__).resolve().parents[2] / "scripts/install_qt_macos.py"
-spec = importlib.util.spec_from_file_location("install_qt_macos", script)
+script = Path(__file__).resolve().parents[2] / "scripts/install_qt_desktop.py"
+spec = importlib.util.spec_from_file_location("install_qt_desktop", script)
 installer = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(installer)
 
@@ -75,20 +75,25 @@ class QtDownloadTests(unittest.TestCase):
             with patch.object(installer, "download_archive", side_effect=ValueError("SHA-256 mismatch")):
                 with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
                     installer.main()
-        self.assertFalse((self.cache / "6.11.1").exists())
+        self.assertFalse((self.cache / "6.12.1").exists())
 
     def test_extraction_uses_the_presets_sdk_directory(self):
-        seven_zip = MagicMock()
-        updater = Mock()
-        modules = {"py7zr": seven_zip, "aqt": Mock(),
-                   "aqt.archives": Mock(), "aqt.updater": updater}
-        with patch.dict(installer.sys.modules, modules):
-            with patch.object(installer.sys, "argv", [str(script), self.mirrors[0], str(self.cache)]):
-                with patch.object(installer, "download_archive", return_value=self.cache / "sdk.7z"):
-                    installer.main()
-        extractor = seven_zip.SevenZipFile.return_value.__enter__.return_value
-        extractor.extractall.assert_called_with(path=self.cache.resolve() / "6.11.1/macos")
-        updater.Updater.update.assert_called_once()
+        for flags, directory, arch, host in (
+            ([], "macos", "clang_64", "mac"),
+            (["--windows"], "msvc2022_64", "win64_msvc2022_64", "windows"),
+        ):
+            with self.subTest(directory=directory):
+                seven_zip, archives, updater = MagicMock(), Mock(), Mock()
+                modules = {"py7zr": seven_zip, "aqt": Mock(),
+                           "aqt.archives": archives, "aqt.updater": updater}
+                argv = [str(script), self.mirrors[0], str(self.cache), *flags]
+                with patch.dict(installer.sys.modules, modules), patch.object(installer.sys, "argv", argv):
+                    with patch.object(installer, "download_archive", return_value=self.cache / "sdk.7z"):
+                        installer.main()
+                extractor = seven_zip.SevenZipFile.return_value.__enter__.return_value
+                extractor.extractall.assert_called_with(path=self.cache.resolve() / "6.12.1" / directory)
+                archives.TargetConfig.assert_called_once_with("6.12.1", "desktop", arch, host)
+                updater.Updater.update.assert_called_once()
 
 
 if __name__ == "__main__":

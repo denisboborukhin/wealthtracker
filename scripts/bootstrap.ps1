@@ -21,13 +21,10 @@ if ($LASTEXITCODE -ne 0) { throw "Python environment creation failed." }
     "ninja==1.13.0"
 if ($LASTEXITCODE -ne 0) { throw "Build tool installation failed." }
 
-& "$ToolDir/Scripts/aqt.exe" install-qt `
-    windows desktop 6.11.1 win64_msvc2022_64 `
-    --modules qtwebview `
-    --base $QtMirrorUri.AbsoluteUri `
-    -O "$ProjectDir/build/qt"
+& "$ToolDir/Scripts/python.exe" "$ProjectDir/scripts/install_qt_desktop.py" `
+    $QtMirrorUri.AbsoluteUri "$ProjectDir/build/qt" --windows
 if ($LASTEXITCODE -ne 0) { throw "Qt installation failed." }
 
 Write-Host "Tools installed under $ToolDir"
-Write-Host "Qt installed under $ProjectDir/build/qt/6.11.1"
+Write-Host "Qt installed under $ProjectDir/build/qt/6.12.1"
 Write-Host "Activate the tools with: & build/tooling/Scripts/Activate.ps1"

@@ -61,11 +61,8 @@ the actual dependency license/copyright texts and required Qt materials.
 The current Android command deliberately builds a debug-signed APK for personal
 installation; it is not a production-release workflow.
 
-The currently pinned Qt 6.11.1 SDK requires upstream security updates before a
-public binary release. In particular, review the
+The pinned Qt 6.12.1 SDK includes the fixes in the
 [Qt Network NTLM advisory](https://www.qt.io/blog/security-advisory-cve-2026-105946)
-and the [HTTP response handling advisory](https://lists.qt-project.org/pipermail/announce/2026-November/000684.html).
-Updating OpenSSL alone does not patch Qt Network. Updating the Qt SDK also
-requires refreshing the verified archive manifests and validating native and
-Android builds; do not bypass archive verification or claim the existing APKs
-contain the updated dependencies.
+and the [HTTP response handling advisory](https://www.qt.io/blog/security-issue-cve-2026-116337).
+For subsequent SDK changes, refresh the verified archive manifests, validate
+native and Android builds, and inspect the Qt runtime in the packaged artifacts.

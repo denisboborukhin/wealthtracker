@@ -8,6 +8,9 @@ The separate [Android build script](../android/README.md) produces an ARM64 APK 
 These instructions follow [CMake presets](../CMakePresets.json), the
 [Conan recipe](../conanfile.py), and the scripts under `scripts/`. Windows
 commands require a matching MSVC 194 toolchain in a developer PowerShell.
+Qt 6.12 requires Xcode 16 or newer and macOS 14.4 or newer. The runtime
+minimum of a particular package also depends on the deployment targets of the
+app and its packaged dependencies.
 
 ## Toolchain
 
@@ -19,17 +22,17 @@ official Qt SDK under the ignored `build/` directory:
 . build/tooling/bin/activate
 ```
 
-Bootstrap reuses an existing complete Qt 6.11.1 SDK. A fresh installation
+Bootstrap reuses an existing complete Qt 6.12.1 SDK. A fresh installation
 downloads archives over HTTPS and checks them against the SHA-256 digests in
-`scripts/qt-macos-sha256.json` before extraction. These digests were cross-checked
-against matching archives from FAU and NetCologne. No connection to
+`scripts/qt-macos-sha256.json` before extraction. Windows bootstrap verifies the
+MSVC archives against `scripts/qt-windows-sha256.json`. No connection to
 `download.qt.io` is needed. Downloads are cached under `build/qt-downloads`;
 cached files are hash-checked before reuse.
 
 Bootstrap must exit successfully before continuing. Installing Conan and CMake
 alone does not install Qt. If configuration reports a missing Qt SDK, rerun
 `./scripts/bootstrap.sh` and resolve its download error first; the expected
-configuration file is `build/qt/6.11.1/macos/lib/cmake/Qt6/Qt6Config.cmake`.
+configuration file is `build/qt/6.12.1/macos/lib/cmake/Qt6/Qt6Config.cmake`.
 
 Keep that environment active during Conan installation. Dependency recipes
 invoke CMake and Ninja by name. Install Homebrew `llvm@22` for the compiler and
@@ -101,7 +104,7 @@ conan install . `
   -of build/windows-debug
 if ($LASTEXITCODE -ne 0) { throw "Build or verification command failed." }
 . ./build/windows-debug/generators/conanrun.ps1
-$env:PATH = "$(Resolve-Path ./build/qt/6.11.1/msvc2022_64/bin);$env:PATH"
+$env:PATH = "$(Resolve-Path ./build/qt/6.12.1/msvc2022_64/bin);$env:PATH"
 cmake --preset windows-debug
 if ($LASTEXITCODE -ne 0) { throw "Build or verification command failed." }
 cmake --build --preset windows-debug

@@ -46,26 +46,26 @@ esac
   "cmake==4.1.2" \
   "ninja==1.13.0"
 
-qt_dir="${project_dir}/build/qt/6.11.1/macos"
+qt_dir="${project_dir}/build/qt/6.12.1/macos"
 qtpaths="${qt_dir}/bin/qtpaths"
 qt_version=
 if [ -x "${qtpaths}" ]; then
   qt_version=$("${qtpaths}" --qt-version 2>/dev/null || true)
 fi
 
-if [ "${qt_version}" = "6.11.1" ] &&
+if [ "${qt_version}" = "6.12.1" ] &&
   [ -x "${qt_dir}/bin/qmllint" ] &&
   [ -f "${qt_dir}/lib/cmake/Qt6/Qt6Config.cmake" ] &&
   [ -f "${qt_dir}/lib/cmake/Qt6WebView/Qt6WebViewConfig.cmake" ] &&
   [ -f "${qt_dir}/lib/QtQuick.framework/QtQuick" ] &&
   [ -f "${qt_dir}/lib/QtWebView.framework/QtWebView" ] &&
   [ -f "${qt_dir}/plugins/webview/libqtwebview_darwin.dylib" ]; then
-  echo "Reusing complete Qt 6.11.1 SDK under ${qt_dir}"
+  echo "Reusing complete Qt 6.12.1 SDK under ${qt_dir}"
 else
-  "${tool_dir}/bin/python" "${project_dir}/scripts/install_qt_macos.py" \
+  "${tool_dir}/bin/python" "${project_dir}/scripts/install_qt_desktop.py" \
     "${qt_mirror}" "${project_dir}/build/qt"
 fi
 
 echo "Tools installed under ${tool_dir}"
-echo "Qt installed under ${project_dir}/build/qt/6.11.1"
+echo "Qt installed under ${project_dir}/build/qt/6.12.1"
 echo "Activate the tools with: . build/tooling/bin/activate"

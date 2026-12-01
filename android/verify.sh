@@ -49,9 +49,10 @@ if (not re.search(r'OK \([1-9][0-9]* tests?\)', text)
         or re.search(r'FAILURES!!!|INSTRUMENTATION_FAILED|shortMsg=|Process crashed', text)):
     raise SystemExit('Android instrumentation did not report a successful nonempty test run')
 PY
-qt_android="${project_dir}/build/qt/6.11.1/android_arm64_v8a"
-qt_host="${project_dir}/build/qt/6.11.1/macos"
-cmake -S android/tests/view_probe -B build/android-view-probe -G Ninja \
+qt_android="${project_dir}/build/qt/6.12.1/android_arm64_v8a"
+qt_host="${project_dir}/build/qt/6.12.1/macos"
+# The probe's cached Qt chainload toolchain belongs to its previous SDK.
+cmake --fresh -S android/tests/view_probe -B build/android-view-probe -G Ninja \
     -DCMAKE_TOOLCHAIN_FILE="${qt_android}/lib/cmake/Qt6/qt.toolchain.cmake" \
     -DQT_HOST_PATH="$qt_host" -DANDROID_SDK_ROOT="$ANDROID_SDK_ROOT" \
     -DANDROID_NDK_ROOT="$ANDROID_NDK_ROOT" -DCMAKE_BUILD_TYPE=Debug

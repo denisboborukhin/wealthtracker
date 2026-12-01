@@ -6,7 +6,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 
-from install_qt_macos import download_archive, https_url, FALLBACK_MIRROR
+from install_qt_desktop import download_archive, https_url, FALLBACK_MIRROR
 
 
 def main():
@@ -27,7 +27,7 @@ def main():
     for archive in archives:
         with py7zr.SevenZipFile(archive) as source:
             source.extractall(path=sdk)
-    Updater.update(TargetConfig(manifest["version"], "android", "android_arm64_v8a", "mac"), output, None)
+    Updater.update(TargetConfig(manifest["version"], "android", "android_arm64_v8a", "mac"), output, "macos")
     print("Verified Qt Android SDK installed under " + str(sdk))
 
 

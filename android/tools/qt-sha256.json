@@ -1,10 +1,10 @@
 {
-  "version": "6.11.1",
+  "version": "6.12.1",
   "archives": {
-    "online/qtsdkrepository/all_os/android/qt6_6111/qt6_6111_arm64_v8a/qt.qt6.6111.addons.qtwebview.android_arm64_v8a/6.11.1-0-202605090529qtwebview-MacOS-MacOS_14-Clang-Android-Android_ANY-ARM64.7z": "f4518988ec0650f067ff667c4347ae4811c2bf75e5f0b03f73cbdbc6be1fd29d",
-    "online/qtsdkrepository/all_os/android/qt6_6111/qt6_6111_arm64_v8a/qt.qt6.6111.android_arm64_v8a/6.11.1-0-202605090529qtbase-MacOS-MacOS_14-Clang-Android-Android_ANY-ARM64.7z": "c3242500ba28a1be10e0e25c875df3e37ad27ca16ce67ab77ee820bc71198de5",
-    "online/qtsdkrepository/all_os/android/qt6_6111/qt6_6111_arm64_v8a/qt.qt6.6111.android_arm64_v8a/6.11.1-0-202605090529qtsvg-MacOS-MacOS_14-Clang-Android-Android_ANY-ARM64.7z": "ea3e707cb67fd7b9235ed73c27bd42160a945fed0aaec7dc0c388ffe171666ab",
-    "online/qtsdkrepository/all_os/android/qt6_6111/qt6_6111_arm64_v8a/qt.qt6.6111.android_arm64_v8a/6.11.1-0-202605090529qtdeclarative-MacOS-MacOS_14-Clang-Android-Android_ANY-ARM64.7z": "0bc9b96a52acab974db7969e292cffbc760aa046124923fd9e148bf21db62758",
-    "online/qtsdkrepository/all_os/android/qt6_6111/qt6_6111_arm64_v8a/qt.qt6.6111.android_arm64_v8a/6.11.1-0-202605090529qttranslations-MacOS-MacOS_14-Clang-Android-Android_ANY-ARM64.7z": "2365bc63e9ef25a16ca1f938e001801e1dd149449af6707b7b59dfe0c803fb1b"
+    "online/qtsdkrepository/all_os/android/qt6_6121/qt6_6121_arm64_v8a/qt.qt6.6121.addons.qtwebview.android_arm64_v8a/6.12.1-0-202611180426qtwebview-MacOS-MacOS_15-Clang-Android-Android_ANY-ARM64.7z": "75b9e6d72509ff0e4bbcbcf2bed1c88428068324acaf355c373706345da3a1a8",
+    "online/qtsdkrepository/all_os/android/qt6_6121/qt6_6121_arm64_v8a/qt.qt6.6121.android_arm64_v8a/6.12.1-0-202611180426qtbase-MacOS-MacOS_15-Clang-Android-Android_ANY-ARM64.7z": "143bc567c75539ac2e0bbe1030eb30ae124ee49ca5f4e61708d21f8fce47c0c6",
+    "online/qtsdkrepository/all_os/android/qt6_6121/qt6_6121_arm64_v8a/qt.qt6.6121.android_arm64_v8a/6.12.1-0-202611180426qtsvg-MacOS-MacOS_15-Clang-Android-Android_ANY-ARM64.7z": "a1848f2e4205a8edbf1d40622c8d207c647a335105d30ba176ec1e0c5f3eb203",
+    "online/qtsdkrepository/all_os/android/qt6_6121/qt6_6121_arm64_v8a/qt.qt6.6121.android_arm64_v8a/6.12.1-0-202611180426qtdeclarative-MacOS-MacOS_15-Clang-Android-Android_ANY-ARM64.7z": "eb02abcb7819a99c14eb2126b64a9ae13ecef8950dd43f659841f81cae41e94b",
+    "online/qtsdkrepository/all_os/android/qt6_6121/qt6_6121_arm64_v8a/qt.qt6.6121.android_arm64_v8a/6.12.1-0-202611180426qttranslations-MacOS-MacOS_15-Clang-Android-Android_ANY-ARM64.7z": "f021b3caa2bd7e30106197ebb6201b389df54db0015f8564655f424641401765"
   }
 }

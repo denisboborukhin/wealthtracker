@@ -32,7 +32,7 @@ endif()
 
 find_package(Boost REQUIRED)
 find_package(
-    Qt6 6.11 REQUIRED
+    Qt6 6.12.1 REQUIRED
     COMPONENTS Core Gui Qml Quick QuickControls2 Network WebView
 )
 find_package(sqlcipher REQUIRED CONFIG)
@@ -42,7 +42,7 @@ if(ANDROID)
     include(android/cmake/TLS.cmake)
 endif()
 
-qt_standard_project_setup(REQUIRES 6.11)
+qt_standard_project_setup(REQUIRES 6.12.1)
 
 add_library(core STATIC)
 target_sources(
@@ -315,7 +315,7 @@ if(BUILD_TESTING)
     enable_sanitizers(app_tests)
     catch_discover_tests(app_tests)
 
-    find_package(Qt6 6.11 REQUIRED COMPONENTS QuickTest)
+    find_package(Qt6 6.12.1 REQUIRED COMPONENTS QuickTest)
     qt_add_executable(qml_tests tests/ui/main.cpp)
     target_link_libraries(qml_tests PRIVATE ui_plugin Qt6::QuickTest Qt6::QuickControls2)
     add_test(NAME connection_pages_ui
