@@ -99,8 +99,8 @@ open build/macos-debug/WealthTracker.app
 The sequence stops if a step fails. Bootstrap must finish installing both the
 build tools and Qt before configuration can succeed.
 
-See [Building](docs/building.md) for Windows instructions, tests, and installable
-packages. Node.js 18 or newer is needed only for external plugins and the host's
+See [Building](docs/building.md) for macOS tests and packaging instructions.
+Node.js 18 or newer is needed only for external plugins and the host's
 syntax check.
 
 For a directly installable ARM64 Android APK, see [Android packaging](android/README.md).

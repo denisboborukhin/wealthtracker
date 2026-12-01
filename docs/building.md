@@ -1,13 +1,12 @@
 # Building WealthTracker
 
-The checked-in presets target macOS arm64 and Windows x86_64. Run commands from
-the repository root. Linux requires a manually supplied Qt/compiler toolchain
-and has no supported credential backend for stored-token connections.
+The checked-in presets target macOS arm64. Run commands from the repository
+root. Linux requires a manually supplied Qt/compiler toolchain and has no
+supported credential backend for stored-token connections.
 The separate [Android build script](../android/README.md) produces an ARM64 APK on macOS.
 
 These instructions follow [CMake presets](../CMakePresets.json), the
-[Conan recipe](../conanfile.py), and the scripts under `scripts/`. Windows
-commands require a matching MSVC 194 toolchain in a developer PowerShell.
+[Conan recipe](../conanfile.py), and the scripts under `scripts/`.
 Qt 6.12 requires Xcode 16 or newer and macOS 14.4 or newer. The runtime
 minimum of a particular package also depends on the deployment targets of the
 app and its packaged dependencies.
@@ -24,8 +23,7 @@ official Qt SDK under the ignored `build/` directory:
 
 Bootstrap reuses an existing complete Qt 6.12.1 SDK. A fresh installation
 downloads archives over HTTPS and checks them against the SHA-256 digests in
-`scripts/qt-macos-sha256.json` before extraction. Windows bootstrap verifies the
-MSVC archives against `scripts/qt-windows-sha256.json`. No connection to
+`scripts/qt-macos-sha256.json` before extraction. No connection to
 `download.qt.io` is needed. Downloads are cached under `build/qt-downloads`;
 cached files are hash-checked before reuse.
 
@@ -56,10 +54,6 @@ reachable from every network. Override it when necessary without disabling TLS:
 WT_QT_MIRROR=https://mirror.netcologne.de/qtproject/ ./scripts/bootstrap.sh
 ```
 
-On Windows, bootstrap installs the pinned tools and Qt MSVC SDK. It does not
-install Visual Studio or the Windows SDK; open a developer PowerShell with the
-x64 compiler available before building.
-
 ## Debug build on macOS
 
 ```sh
@@ -89,45 +83,6 @@ to a desktop display; a headless or restricted session may abort with
 Rerun `conan install` after dependency or shared-library option changes before
 reconfiguring. An old static-OpenSSL dependency graph cannot satisfy the current
 TLS runtime installation rules.
-
-## Debug build on Windows
-
-```powershell
-$ErrorActionPreference = "Stop"
-./scripts/bootstrap.ps1
-& ./build/tooling/Scripts/Activate.ps1
-conan install . `
-  --profile:host=conan/profiles/windows-x86_64 `
-  --profile:build=conan/profiles/windows-x86_64 `
-  --build=missing -s:h build_type=Debug -s:h compiler.runtime_type=Debug `
-  -c tools.env.virtualenv:powershell=powershell.exe `
-  -of build/windows-debug
-if ($LASTEXITCODE -ne 0) { throw "Build or verification command failed." }
-. ./build/windows-debug/generators/conanrun.ps1
-$env:PATH = "$(Resolve-Path ./build/qt/6.12.1/msvc2022_64/bin);$env:PATH"
-cmake --preset windows-debug
-if ($LASTEXITCODE -ne 0) { throw "Build or verification command failed." }
-cmake --build --preset windows-debug
-if ($LASTEXITCODE -ne 0) { throw "Build or verification command failed." }
-ctest --preset windows-debug --output-on-failure
-if ($LASTEXITCODE -ne 0) { throw "Build or verification command failed." }
-cmake --build --preset windows-debug --target wealthtracker_qmllint
-if ($LASTEXITCODE -ne 0) { throw "Build or verification command failed." }
-node --check scripts/zen_plugin_host.mjs
-if ($LASTEXITCODE -ne 0) { throw "Build or verification command failed." }
-& ./build/windows-debug/WealthTracker.exe
-```
-
-The shell examples chain dependent commands with `&&`; PowerShell checks native
-exit codes explicitly. A failed install/build/test stops the pasted sequence
-instead of continuing against stale output.
-
-The Debug host settings override the profiles' Release defaults. Keep the build
-profile in Release for dependency build tools. Activate Conan's runtime
-environment and add Qt's `bin` directory before building: Catch2 test discovery
-executes binaries during the build and needs the dependency DLLs on `PATH`.
-Bootstrap stops on a failed Python, build-tool, or Qt installation instead of
-reporting success.
 
 ## Sanitizers
 
@@ -169,14 +124,6 @@ an installed tree separately, use:
 ```sh
 cmake --install build/macos-release --prefix build/stage/macos-release
 ```
-
-On Windows, install dependencies with `build_type=Release` and
-`compiler.runtime_type=Release` into `build/windows-release`, retaining the
-PowerShell environment option above. Activate that configuration's generated
-`conanrun.ps1`, then configure, build, test, and lint with `windows-release`.
-Keep Qt's `bin` on `PATH`. The `package` target uses CPack's
-WIX generator and requires WiX on the build machine; bootstrap does not install
-it.
 
 No signing, notarization, or release-publishing automation is configured.
 

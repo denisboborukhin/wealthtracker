@@ -39,7 +39,6 @@ backend; local Node-based plugins are unavailable on Android.
 | Platform | Credential backend |
 | --- | --- |
 | macOS | Versioned Keychain bundle, cached in secure process buffers |
-| Windows | Per-entry Windows Credential Manager storage |
 | Android | Credential bundle encrypted with AES-GCM in app-private SharedPreferences; key is non-exportable and held by Android Keystore |
 | Other platforms, including Linux | Unsupported credential backend |
 

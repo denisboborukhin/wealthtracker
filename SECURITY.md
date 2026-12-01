@@ -19,7 +19,7 @@ and [GitLab's confidential issue instructions](https://docs.gitlab.com/user/proj
 ## Current boundary
 
 Built-in bank connectors and EVM wallet tracking issue read requests. Credentials
-use macOS Keychain, Windows Credential Manager, or Android Keystore-backed
+use macOS Keychain or Android Keystore-backed
 AES-GCM storage. Bank browser sessions stay in the platform WebView.
 
 | Data | Storage and protection |

@@ -6,7 +6,6 @@ tool_dir="${project_dir}/build/tooling"
 
 if [ "$(uname -s)" != "Darwin" ]; then
   echo "Automatic bootstrap is supported on macOS only." >&2
-  echo "Use scripts/bootstrap.ps1 on Windows; Linux builds require a manual Qt toolchain." >&2
   exit 1
 fi
 

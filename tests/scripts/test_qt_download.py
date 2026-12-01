@@ -78,22 +78,17 @@ class QtDownloadTests(unittest.TestCase):
         self.assertFalse((self.cache / "6.12.1").exists())
 
     def test_extraction_uses_the_presets_sdk_directory(self):
-        for flags, directory, arch, host in (
-            ([], "macos", "clang_64", "mac"),
-            (["--windows"], "msvc2022_64", "win64_msvc2022_64", "windows"),
-        ):
-            with self.subTest(directory=directory):
-                seven_zip, archives, updater = MagicMock(), Mock(), Mock()
-                modules = {"py7zr": seven_zip, "aqt": Mock(),
-                           "aqt.archives": archives, "aqt.updater": updater}
-                argv = [str(script), self.mirrors[0], str(self.cache), *flags]
-                with patch.dict(installer.sys.modules, modules), patch.object(installer.sys, "argv", argv):
-                    with patch.object(installer, "download_archive", return_value=self.cache / "sdk.7z"):
-                        installer.main()
-                extractor = seven_zip.SevenZipFile.return_value.__enter__.return_value
-                extractor.extractall.assert_called_with(path=self.cache.resolve() / "6.12.1" / directory)
-                archives.TargetConfig.assert_called_once_with("6.12.1", "desktop", arch, host)
-                updater.Updater.update.assert_called_once()
+        seven_zip, archives, updater = MagicMock(), Mock(), Mock()
+        modules = {"py7zr": seven_zip, "aqt": Mock(),
+                   "aqt.archives": archives, "aqt.updater": updater}
+        argv = [str(script), self.mirrors[0], str(self.cache)]
+        with patch.dict(installer.sys.modules, modules), patch.object(installer.sys, "argv", argv):
+            with patch.object(installer, "download_archive", return_value=self.cache / "sdk.7z"):
+                installer.main()
+        extractor = seven_zip.SevenZipFile.return_value.__enter__.return_value
+        extractor.extractall.assert_called_with(path=self.cache.resolve() / "6.12.1" / "macos")
+        archives.TargetConfig.assert_called_once_with("6.12.1", "desktop", "clang_64", "mac")
+        updater.Updater.update.assert_called_once()
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-# Portable source checks. Native builds still require macOS/Windows runners.
+# Portable source checks. macOS runners build the desktop and Android apps.
 workflow:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
