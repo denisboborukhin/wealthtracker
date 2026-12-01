@@ -73,9 +73,20 @@ adb, serial = sys.argv[1:]
 expected = ('WT_CALLBACK_PROBE guarded_owner_thread=1 callbacks=3 '
             'ticks_progress=1 canceled_callback=0 values_valid=1')
 deadline = time.monotonic() + 30
+last_error = ''
 while time.monotonic() < deadline:
-    text = subprocess.check_output([adb, '-s', serial, 'logcat', '-d', '-v', 'brief'],
-                                   timeout=5, text=True, errors='replace')
+    try:
+        result = subprocess.run([adb, '-s', serial, 'logcat', '-d', '-v', 'brief'],
+                                timeout=5, capture_output=True, text=True, errors='replace')
+    except subprocess.TimeoutExpired:
+        last_error = 'ADB log read timed out'
+        time.sleep(0.5)
+        continue
+    if result.returncode:
+        last_error = result.stderr.strip() or f'ADB log read exited with code {result.returncode}'
+        time.sleep(0.5)
+        continue
+    text = result.stdout
     Path('build/android-callback-probe.log').write_text(text)
     lines = [line for line in text.splitlines() if 'WT_CALLBACK_PROBE' in line]
     if lines:
@@ -83,9 +94,12 @@ while time.monotonic() < deadline:
         if not any(expected in line for line in lines):
             raise SystemExit('Native callback probe reported a failed contract')
         break
-    time.sleep(0.25)
+    time.sleep(0.5)
 else:
-    raise SystemExit('Native callback probe timed out without a fresh result')
+    message = 'Native callback probe timed out without a fresh result'
+    if last_error:
+        message += f' ({last_error})'
+    raise SystemExit(message)
 PY
 "$adb" -s "$serial" shell am force-stop org.wealthtracker.android.probe
 echo "Android instrumentation and guarded native callback verification passed on $serial."
